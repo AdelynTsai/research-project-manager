@@ -56,17 +56,20 @@ All screenshots below use the built-in fictional demo data.
   waiting/blocked items, completed-this-week, workload by stage.
 - **Make it yours** — upload your own image as the page backdrop (stored only in
   your browser, compressed, with a frosted veil for readability) and optionally
-  auto-match the color palette to it; or pick from 35 preset palettes
-  (Bright, Spring, Summer, Pastel, Winter, Gemstone, Autumn) plus a default
-  signature palette. Dark mode included. Dates always display in English.
+  auto-match the color palette to it; or pick from 22 original preset palettes
+  created for this project: a signature default plus Bright, Spring, Summer,
+  Pastel, Autumn, Winter, and Gemstone collections. Dark mode included. Dates always display in English.
   You can also rename the tool in Settings (special characters and emoji welcome).
 
 ## Privacy & your data
 
-Everything is stored in your browser's `localStorage` on this device only.
-Nothing is uploaded anywhere. The only network requests the app ever makes are
-the optional DOI/PMID/title lookups to Crossref (`api.crossref.org`) and
-Europe PMC (`www.ebi.ac.uk`) — and only when you click **Look up**.
+Your projects, tasks, journal, and literature entries are stored in your
+browser's `localStorage` on this device only and are not uploaded by the app.
+The only network requests the app itself makes are the optional DOI/PMID/title
+lookups to Crossref (`api.crossref.org`) and Europe PMC (`www.ebi.ac.uk`) —
+and only when you click **Look up**; that lookup query is sent to the selected
+service. If you open the hosted GitHub Pages version, GitHub may also process
+ordinary web-server logs for the page visit.
 
 Because data is local:
 
@@ -91,8 +94,12 @@ browser — hosting the page does not give the host access to anyone's data.
 [MIT](LICENSE) © 2026 Adelyn Tsai. Use it, copy it, modify it, share it —
 just keep the copyright notice. Provided "as is", without warranty.
 
+The MIT license covers this project's code and documentation, including its
+original preset palettes. It does not grant rights in third-party material:
+paper metadata/abstracts retrieved through Crossref or Europe PMC remain
+subject to their respective rights holders' terms.
+
 ## Credits
 
-Preset color palettes are credited to [WonderNote (wondernote.org)](https://wondernote.org/color-palettes-for-web-digital-blog-graphic-design-with-hexadecimal-codes/).
 Paper metadata lookup via [Crossref](https://www.crossref.org/) and
 [Europe PMC](https://europepmc.org/).
