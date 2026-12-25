@@ -4,16 +4,27 @@ A private, local-first dashboard for managing research projects, grants, tasks,
 a daily journal, and literature reading — in **one self-contained HTML file**.
 No account, no server, no tracking. Your data never leaves your browser.
 
+![Dashboard with fictional demo data](assets/dashboard.png)
+
 ## Try it
 
+- **Online:** [adelyntsai.github.io/research-project-manager](https://adelyntsai.github.io/research-project-manager/)
 - **Locally:** download `index.html` and double-click it. That's it — it works
-  offline in any modern browser.
-- **Online:** if this repo is published with GitHub Pages, just open the Pages
-  URL. The same file works either way.
+  offline in any modern browser. The same file works either way.
 
 New here? Click **Load demo data** on the dashboard (or in Settings) to explore
 with clearly fictional example projects, then **Clear demo data** when you're
 ready to start your own.
+
+## Demo tour
+
+All screenshots below use the built-in fictional demo data.
+
+![Animated tour: Dashboard, Projects, Progress, and color palettes](assets/demo-tour.gif)
+
+| Projects & stage matrix | Make it yours: palettes & backdrop |
+|---|---|
+| ![Projects view with the eight-stage matrix](assets/projects.png) | ![Settings with preset color palettes](assets/settings-palettes.png) |
 
 ## Features
 
