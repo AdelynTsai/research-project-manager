@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Research Project Manager</title>
+<meta name="description" content="A private, local-first research project and task manager. Your data stays in your browser.">
+<style>
+/* ============================================================
+   Research Project Manager — standalone edition
+   One self-contained file: no external CSS/JS/fonts/CDN.
+   Works by double-clicking locally or hosted on GitHub Pages.
+   ============================================================ */
+:root{
+  --bg:#faf6ef; --surface:rgba(255,253,248,.88); --surface-solid:#fffdf8;
+  --ink:#3d3654; --muted:#6f6884; --border:#e3d9e8;
+  --accent:#7c86c4; --accent2:#c97b63; --accent3:#8aa887; --accent4:#e0b36a; --accent5:#b8a9d9;
+  --on-accent:#ffffff; --danger:#b23a48; --radius:14px;
+  --shadow:0 2px 10px rgba(61,54,84,.08);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:var(--bg);color:var(--ink);line-height:1.45;min-height:100vh}
+/* Backdrop image (user-uploaded) sits fixed behind everything */
+#backdrop{position:fixed;inset:0;z-index:-2;background-size:cover;background-position:center top;display:none}
+#veil{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 55%,transparent),color-mix(in srgb,var(--bg) 88%,transparent) 55%,var(--bg))}
+body.has-backdrop #backdrop{display:block}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;line-height:1.2;margin:.2em 0 .5em}
+h1{font-size:1.7rem} h2{font-size:1.25rem} h3{font-size:1.02rem}
+a{color:var(--accent)}
+button{font:inherit;cursor:pointer;border:1px solid var(--border);background:var(--surface-solid);
+  color:var(--ink);border-radius:9px;padding:.42rem .8rem}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+button.danger{color:var(--danger)} button.small{padding:.2rem .55rem;font-size:.85rem}
+button.icon{padding:.2rem .5rem}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--surface-solid);
+  border:1px solid var(--border);border-radius:9px;padding:.45rem .6rem;width:100%}
+textarea{min-height:4.5rem;resize:vertical}
+label{display:block;font-size:.85rem;font-weight:600;margin:.6rem 0 .25rem}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{position:sticky;top:0;z-index:20;backdrop-filter:blur(10px);
+  background:color-mix(in srgb,var(--surface-solid) 82%,transparent);border-bottom:1px solid var(--border)}
+.header-in{max-width:1180px;margin:0 auto;padding:.6rem 1rem;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.brand{font-family:Georgia,serif;font-size:1.15rem;font-weight:700;margin-right:auto}
+.brand small{display:block;font-family:inherit;font-size:.72rem;color:var(--muted);font-weight:400}
+nav{display:flex;flex-wrap:wrap;gap:.35rem}
+nav button{border-color:transparent;background:transparent}
+nav button.active{background:var(--accent);color:var(--on-accent)}
+main{max-width:1180px;margin:0 auto;padding:1rem}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:1rem;margin-bottom:1rem;backdrop-filter:blur(6px)}
+.grid{display:grid;gap:1rem}
+@media(min-width:860px){.grid.cols2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.row>*{flex:0 1 auto}.grow{flex:1 1 auto}.muted{color:var(--muted)} .small{font-size:.85rem}
+.chip{display:inline-block;padding:.08rem .55rem;border-radius:999px;font-size:.75rem;font-weight:600;
+  background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--ink);border:1px solid var(--border)}
+.chip.a2{background:color-mix(in srgb,var(--accent2) 18%,transparent)}
+.chip.a3{background:color-mix(in srgb,var(--accent3) 20%,transparent)}
+.chip.a4{background:color-mix(in srgb,var(--accent4) 24%,transparent)}
+.chip.a5{background:color-mix(in srgb,var(--accent5) 24%,transparent)}
+.chip.overdue{background:color-mix(in srgb,var(--danger) 16%,transparent);color:var(--danger)}
+.task{display:flex;gap:.55rem;align-items:flex-start;padding:.5rem 0;border-bottom:1px dashed var(--border)}
+.task:last-child{border-bottom:none}
+.task .body{flex:1;min-width:0;overflow-wrap:anywhere}
+.task.done .title{text-decoration:line-through;color:var(--muted)}
+.task input[type=checkbox]{width:auto;margin-top:.25rem;transform:scale(1.15)}
+.week{display:grid;gap:.6rem;min-width:0}
+@media(min-width:860px){.week{grid-template-columns:repeat(7,minmax(0,1fr))}}
+.day{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:.55rem;min-height:7rem;min-width:0;overflow:hidden}
+.day.today{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+.day h4{margin:0 0 .4rem;font-size:.85rem;display:flex;justify-content:space-between;align-items:center;gap:.3rem;white-space:nowrap}
+.day .task{padding:.3rem 0;font-size:.85rem;gap:.35rem}
+.day .task .title{font-weight:600;overflow-wrap:anywhere}
+.day .task .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day .mark{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task-title-btn{border:none;background:none;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.task-title-btn:hover{text-decoration:underline}
+table.matrix{width:100%;border-collapse:collapse;font-size:.85rem}
+table.matrix th,table.matrix td{border:1px solid var(--border);padding:.4rem;text-align:left;vertical-align:top}
+table.matrix th{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+td.nr, .stage.nr{opacity:.55;border-style:dashed !important}
+.bar{height:.65rem;border-radius:999px;background:color-mix(in srgb,var(--border) 70%,transparent);overflow:hidden}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent3))}
+.stage{border:1px solid var(--border);border-radius:12px;padding:.7rem;margin:.6rem 0;background:color-mix(in srgb,var(--surface-solid) 65%,transparent)}
+details>summary{cursor:pointer;font-weight:600}
+.pipeline{display:grid;gap:.6rem}
+@media(min-width:860px){.pipeline{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.pipe-col{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:.6rem}
+.banner{border:1px solid var(--accent4);background:color-mix(in srgb,var(--accent4) 16%,var(--surface-solid));
+  border-radius:12px;padding:.7rem 1rem;margin-bottom:1rem}
+.empty{color:var(--muted);font-style:italic;padding:.4rem 0}
+.swatches{display:flex;gap:.3rem;flex-wrap:wrap}
+.swatch{width:2rem;height:2rem;border-radius:8px;border:1px solid var(--border);padding:0}
+.palette{border:1px solid var(--border);border-radius:12px;padding:.6rem;background:var(--surface);text-align:left;width:100%}
+.palette.selected{outline:2px solid var(--accent)}
+.palette .strip{display:flex;height:1.4rem;border-radius:7px;overflow:hidden;margin-bottom:.4rem}
+.palette .strip i{flex:1}
+.modal-back{position:fixed;inset:0;background:rgba(20,16,35,.45);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:1rem}
+.modal{background:var(--surface-solid);color:var(--ink);border-radius:16px;max-width:560px;width:100%;padding:1.2rem;margin:auto}
+.modal .actions{display:flex;gap:.5rem;justify-content:flex-end;margin-top:1rem;flex-wrap:wrap}
+footer{max-width:1180px;margin:0 auto;padding:1rem;color:var(--muted);font-size:.82rem}
+@media(max-width:640px){h1{font-size:1.4rem}main{padding:.7rem}.day{min-height:0}}
+</style>
+</head>
+<body>
+<div id="backdrop" aria-hidden="true"></div>
+<div id="veil" aria-hidden="true"></div>
+<header>
+  <div class="header-in">
+    <div class="brand"><span id="brandName">Research Project Manager</span><small>Private &amp; local — your data never leaves this browser</small></div>
+    <nav id="nav" aria-label="Main views"></nav>
+    <button id="darkToggle" class="icon" aria-label="Toggle dark mode" title="Toggle dark mode">🌙</button>
+  </div>
+</header>
+<main id="app" tabindex="-1"></main>
+<footer>
+  Standalone edition · Data is stored only in this browser (localStorage). Export a JSON backup regularly —
+  clearing browser/site data can erase it. Optional DOI/PMID lookup queries public Crossref/Europe PMC services.
+  Preset color palettes credited to <a href="https://wondernote.org/color-palettes-for-web-digital-blog-graphic-design-with-hexadecimal-codes/" target="_blank" rel="noopener">WonderNote</a>.
+</footer>
+<div id="modalRoot"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden aria-label="Import backup file">
+<input type="file" id="backdropFile" accept="image/*" hidden aria-label="Upload backdrop image">
+<script>
+"use strict";
+/* ============================================================
+   1. Constants & preset palettes
+   ------------------------------------------------------------
+   PALETTES: grouped preset color palettes. Each entry is
+   { id, name, category, colors:[5 hex colors] }.
+   Preset palettes via wondernote.org (see README credit).
+   ============================================================ */
+const STORAGE_KEY = "research-project-manager:v1";
+const SCHEMA_VERSION = 1;
+const LOCALE = "en-US"; // dates always English, regardless of device locale
+const PROJECT_STAGES = [
+  ["experiments","Experiments"],["analyses","Analyses"],["writing","Writing"],
+  ["internal_revision","Internal revision"],["submission","Submission"],["rebuttal","Rebuttal"],
+  ["published","Published"],["data_release","Data release"]
+];
+const GRANT_STAGES = [["writing","Writing"],["internal_review","Internal review"],["submission","Submission"]];
+const GRANT_PIPELINE = ["Candidate","Writing","Internal review","Ready","Submitted","Decision"];
+const STAGE_STATUSES = ["Not started","Active","Done","Not relevant"];
+const TASK_STATUSES = ["To do","In progress","Waiting","Blocked","Done"];
+const PRIORITIES = ["Low","Normal","High"];
+const PALETTES = [
+  /* Default signature palette (ivory / periwinkle / lavender / terracotta / sage / amber) */
+  {id:"ivory-omics",name:"Ivory Omics (default)",category:"Signature",colors:["#faf6ef","#7c86c4","#c97b63","#8aa887","#e0b36a"]},
+  /* Preset palettes via wondernote.org — 7 categories x 5 palettes x 5 colors */
+  {id:"bright-1",name:"Bright 1",category:"Bright",colors:["#00A5E3", "#8DD7BF", "#FF96C5", "#FF5768", "#FFBF65"]},
+  {id:"bright-2",name:"Bright 2",category:"Bright",colors:["#FC6238", "#FFD872", "#F2D4CC", "#E77577", "#6C88C4"]},
+  {id:"bright-3",name:"Bright 3",category:"Bright",colors:["#C05780", "#FF828B", "#E7C582", "#00B0BA", "#0065A2"]},
+  {id:"bright-4",name:"Bright 4",category:"Bright",colors:["#00CDAC", "#FF6F68", "#FFDACC", "#FF60A8", "#CFF800"]},
+  {id:"bright-5",name:"Bright 5",category:"Bright",colors:["#FF5C77", "#4DD091", "#FFEC59", "#FFA23A", "#74737A"]},
+  {id:"spring-1",name:"Spring 1",category:"Spring",colors:["#AFDDD5", "#FFA700", "#FFCCCD", "#F56093", "#64864A"]},
+  {id:"spring-2",name:"Spring 2",category:"Spring",colors:["#DFE6E6", "#EFDEC0", "#FF7E5A", "#FFBD00", "#7DB954"]},
+  {id:"spring-3",name:"Spring 3",category:"Spring",colors:["#FEDDCB", "#FFC700", "#CEE8E5", "#C6B598", "#FEE100"]},
+  {id:"spring-4",name:"Spring 4",category:"Spring",colors:["#FAC4C4", "#E9E7AD", "#FDBB9F", "#FFFFFF", "#EADCC3"]},
+  {id:"spring-5",name:"Spring 5",category:"Spring",colors:["#EEF3B4", "#FFB27B", "#FF284B", "#7ABAA1", "#CFEAE4"]},
+  {id:"summer-1",name:"Summer 1",category:"Summer",colors:["#53CFDA", "#EFF2E6", "#FF7994", "#FFC900", "#FFED00"]},
+  {id:"summer-2",name:"Summer 2",category:"Summer",colors:["#FF8860", "#F7D635", "#D6E8D9", "#F1C9C2", "#1F3D51"]},
+  {id:"summer-3",name:"Summer 3",category:"Summer",colors:["#FF3747", "#FF8B0F", "#FFD600", "#EAE45F", "#DDF5C2"]},
+  {id:"summer-4",name:"Summer 4",category:"Summer",colors:["#FF458F", "#FF8352", "#DEE500", "#00E1DF", "#00C3AF"]},
+  {id:"summer-5",name:"Summer 5",category:"Summer",colors:["#ECF7DD", "#4FCBBB", "#2494CC", "#EF39A7", "#FFAE90"]},
+  {id:"pastel-1",name:"Pastel 1",category:"Pastel",colors:["#ABDEE6", "#CBAACB", "#FFFFB5", "#FFCCB6", "#F3B0C3"]},
+  {id:"pastel-2",name:"Pastel 2",category:"Pastel",colors:["#C6DBDA", "#FEE1E8", "#FED7C3", "#F6EAC2", "#ECD5E3"]},
+  {id:"pastel-3",name:"Pastel 3",category:"Pastel",colors:["#FF968A", "#FFAEA5", "#FFC5BF", "#FFD8BE", "#FFC8A2"]},
+  {id:"pastel-4",name:"Pastel 4",category:"Pastel",colors:["#D4F0F0", "#8FCACA", "#CCE2CB", "#B6CFB6", "#97C1A9"]},
+  {id:"pastel-5",name:"Pastel 5",category:"Pastel",colors:["#FCB9AA", "#FFDBCC", "#ECEAE4", "#A2E1DB", "#55CBCD"]},
+  {id:"winter-1",name:"Winter 1",category:"Winter",colors:["#445A67", "#57838D", "#B4C9C7", "#F3BFB3", "#CCADB2"]},
+  {id:"winter-2",name:"Winter 2",category:"Winter",colors:["#FFEFFF", "#F6F7FB", "#E0F8F5", "#BEEDE5", "#A7D9C9"]},
+  {id:"winter-3",name:"Winter 3",category:"Winter",colors:["#50B4D8", "#9EDDEF", "#F7E5B7", "#D7E2EA", "#96B3C2"]},
+  {id:"winter-4",name:"Winter 4",category:"Winter",colors:["#FFDAD1", "#FFEDDA", "#CAB3C1", "#6E7B8F", "#2E3332"]},
+  {id:"winter-5",name:"Winter 5",category:"Winter",colors:["#C29BA3", "#E3BFB7", "#FFE4C9", "#B7EAF7", "#8A9BA7"]},
+  {id:"gemstone-1",name:"Gemstone 1",category:"Gemstone",colors:["#53051D", "#9E1C5C", "#EF70AA", "#FF8C94", "#F12761"]},
+  {id:"gemstone-2",name:"Gemstone 2",category:"Gemstone",colors:["#00C6C7", "#96E5E2", "#00ACA5", "#006F60", "#005245"]},
+  {id:"gemstone-3",name:"Gemstone 3",category:"Gemstone",colors:["#EEAC4D", "#FFF2C3", "#EE84B3", "#740E4C", "#E2038D"]},
+  {id:"gemstone-4",name:"Gemstone 4",category:"Gemstone",colors:["#B57E79", "#FF6F68", "#00E9E7", "#006072", "#5C2A2E"]},
+  {id:"gemstone-5",name:"Gemstone 5",category:"Gemstone",colors:["#20503E", "#187B30", "#75E0B0", "#2D8498", "#4CB0A6"]},
+  {id:"autumn-1",name:"Autumn 1",category:"Autumn",colors:["#57291F", "#C0413B", "#D77B5F", "#FF9200", "#FFCD73"]},
+  {id:"autumn-2",name:"Autumn 2",category:"Autumn",colors:["#F7E5BF", "#C87505", "#F18E3F", "#E59579", "#C14C32"]},
+  {id:"autumn-3",name:"Autumn 3",category:"Autumn",colors:["#80003A", "#506432", "#FFC500", "#B30019", "#EC410B"]},
+  {id:"autumn-4",name:"Autumn 4",category:"Autumn",colors:["#E63400", "#8CB5B5", "#6C3400", "#FFA400", "#41222A"]},
+  {id:"autumn-5",name:"Autumn 5",category:"Autumn",colors:["#FFF7C2", "#FFB27B", "#FFCD87", "#BC7576", "#696B7E"]}
+];
+
+/* ============================================================
+   2. State, persistence, migration
+   ============================================================ */
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,9);
+const todayStr = (d=new Date()) => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const addDays = (s,n) => { const d=new Date(s+"T12:00:00"); d.setDate(d.getDate()+n); return todayStr(d); };
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function fmtDate(s){ if(!s) return ""; const d=new Date(s+"T12:00:00");
+  return isNaN(d)?s:d.toLocaleDateString(LOCALE,{weekday:"short",month:"short",day:"numeric",year:"numeric"}); }
+function fmtDateShort(s){ if(!s) return ""; const d=new Date(s+"T12:00:00");
+  return isNaN(d)?s:d.toLocaleDateString(LOCALE,{month:"short",day:"numeric"}); }
+function monthLabel(ym){ const d=new Date(ym+"-15T12:00:00");
+  return d.toLocaleDateString(LOCALE,{month:"long",year:"numeric"}); }
+
+function emptyStages(list){ const o={}; list.forEach(([k])=>o[k]={status:"Not started",target:"",notes:""}); return o; }
+function blankState(){ return {
+  version:SCHEMA_VERSION, projects:[], grants:[], tasks:[], journal:{}, literature:[],
+  suggestions:{month:"",ids:[]},
+  settings:{toolName:"Research Project Manager",paletteId:"ivory-omics",customPalette:null,useImageColors:false,backdrop:"",dark:false},
+  meta:{created:new Date().toISOString(),lastExport:"",demoLoaded:false}
+};}
+function migrate(raw){
+  const s = Object.assign(blankState(), raw||{});
+  s.version = SCHEMA_VERSION;
+  s.projects = Array.isArray(s.projects)?s.projects:[]; s.grants=Array.isArray(s.grants)?s.grants:[];
+  s.tasks = Array.isArray(s.tasks)?s.tasks:[]; s.literature=Array.isArray(s.literature)?s.literature:[];
+  s.journal = (s.journal && typeof s.journal==="object")?s.journal:{};
+  s.suggestions = s.suggestions||{month:"",ids:[]};
+  s.settings = Object.assign(blankState().settings, s.settings||{});
+  s.meta = Object.assign(blankState().meta, s.meta||{});
+  s.projects.forEach(p=>{ p.stages=Object.assign(emptyStages(PROJECT_STAGES),p.stages||{}); });
+  s.grants.forEach(g=>{ g.stages=Object.assign(emptyStages(GRANT_STAGES),g.stages||{});
+    g.conditions=Array.isArray(g.conditions)?g.conditions:[]; });
+  return s;
+}
+let state;
+try{ state = migrate(JSON.parse(localStorage.getItem(STORAGE_KEY)||"null")); }
+catch(e){ state = blankState(); }
+function save(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch(e){ alert("Could not save locally — browser storage may be full (a large backdrop image is the usual cause). Export a backup, then try a smaller image."); }
+}
+const byId = (arr,id)=>arr.find(x=>x.id===id);
+const projectName = id => (byId(state.projects,id)||{}).title||"";
+const grantName = id => (byId(state.grants,id)||{}).title||"";
+const stageLabel = k => (PROJECT_STAGES.concat(GRANT_STAGES).find(([x])=>x===k)||[])[1]||k;
+
+/* ============================================================
+   3. Color helpers & theming (palette / image-derived / dark)
+   ============================================================ */
+function hexRgb(h){ h=String(h).replace("#",""); if(h.length===3)h=h.split("").map(c=>c+c).join("");
+  const n=parseInt(h,16); return [n>>16&255,n>>8&255,n&255]; }
+function rgbHex(r,g,b){ return "#"+[r,g,b].map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,"0")).join(""); }
+function mix(a,b,t){ const A=hexRgb(a),B=hexRgb(b); return rgbHex(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t); }
+function luminance(h){ const [r,g,b]=hexRgb(h).map(v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);});
+  return 0.2126*r+0.7152*g+0.0722*b; }
+function contrast(a,b){ const x=luminance(a),y=luminance(b); return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); }
+function ensureContrast(fg,bg,min=4.5){ // darken/lighten fg until readable on bg
+  let c=fg; const dir = luminance(bg)>0.35 ? "#000000" : "#ffffff";
+  for(let i=0;i<24 && contrast(c,bg)<min;i++) c=mix(c,dir,0.12);
+  return c;
+}
+function applyTheme(){
+  const s=state.settings;
+  const pal = (s.useImageColors && s.customPalette) ? s.customPalette
+            : (PALETTES.find(p=>p.id===s.paletteId)||PALETTES[0]);
+  const cols = pal.colors.slice(0,5);
+  // Sort by luminance: lightest seeds background, saturated mids become accents.
+  const byLum=[...cols].sort((a,b)=>luminance(b)-luminance(a));
+  const dark=s.dark;
+  let bg, surface, ink;
+  if(!dark){
+    bg = mix(byLum[0],"#ffffff",0.72);
+    surface = mix(byLum[0],"#ffffff",0.88);
+    ink = ensureContrast(mix(byLum[byLum.length-1],"#2b2440",0.55), bg);
+  }else{
+    bg = mix(byLum[byLum.length-1],"#14101f",0.78);
+    surface = mix(byLum[byLum.length-1],"#1e1830",0.72);
+    ink = ensureContrast(mix(byLum[0],"#ffffff",0.55), bg);
+  }
+  const accents = cols.map(c=>ensureContrast(c,bg,2.6));
+  const r=document.documentElement.style;
+  r.setProperty("--bg",bg);
+  r.setProperty("--surface",surface+"e0"); r.setProperty("--surface-solid",surface);
+  r.setProperty("--ink",ink);
+  r.setProperty("--muted",ensureContrast(mix(ink,bg,0.38),bg,3.2));
+  r.setProperty("--border",mix(ink,bg,0.82));
+  ["--accent","--accent2","--accent3","--accent4","--accent5"].forEach((v,i)=>{
+    r.setProperty(v,accents[i%accents.length]); });
+  r.setProperty("--on-accent", contrast("#ffffff",accents[0])>=contrast("#14101f",accents[0])?"#ffffff":"#14101f");
+  document.body.classList.toggle("has-backdrop",!!s.backdrop);
+  const bd=document.getElementById("backdrop");
+  bd.style.backgroundImage = s.backdrop?`url(${s.backdrop})`:"";
+  document.getElementById("darkToggle").textContent = dark?"☀️":"🌙";
+  const toolName=(s.toolName||"").trim()||"Research Project Manager";
+  document.getElementById("brandName").textContent=toolName;
+  document.title=toolName;
+}
+/* Extract a 5-color palette from an image via canvas sampling. */
+function extractPalette(img){
+  const c=document.createElement("canvas"); const W=90,H=Math.max(1,Math.round(90*img.height/img.width));
+  c.width=W;c.height=H; const ctx=c.getContext("2d"); ctx.drawImage(img,0,0,W,H);
+  let data; try{ data=ctx.getImageData(0,0,W,H).data; }catch(e){ return null; }
+  const buckets=new Map();
+  for(let i=0;i<data.length;i+=16){ // every 4th pixel
+    const r=data[i],g=data[i+1],b=data[i+2];
+    const key=[r>>4,g>>4,b>>4].join(",");
+    const e=buckets.get(key)||{n:0,r:0,g:0,b:0}; e.n++;e.r+=r;e.g+=g;e.b+=b; buckets.set(key,e);
+  }
+  const sorted=[...buckets.values()].sort((a,b)=>b.n-a.n)
+    .map(e=>rgbHex(e.r/e.n,e.g/e.n,e.b/e.n));
+  const picked=[];
+  for(const col of sorted){ // keep colors that are visibly distinct
+    if(picked.every(p=>{const A=hexRgb(p),B=hexRgb(col);
+      return Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2])>55;})) picked.push(col);
+    if(picked.length>=5) break;
+  }
+  while(picked.length<5) picked.push(sorted[picked.length]||"#7c86c4");
+  return {id:"custom-image",name:"Matched to my image",category:"Custom",colors:picked};
+}
+
+/* ============================================================
+   4. Generic modal form
+   fields: {name,label,type,value,options:[[v,label]],required,placeholder}
+   ============================================================ */
+function openForm(title,fields,onSubmit,submitLabel="Save"){
+  const root=document.getElementById("modalRoot");
+  const fieldHtml=f=>{
+    const v=esc(f.value??"");
+    if(f.type==="textarea") return `<label for="f_${f.name}">${esc(f.label)}</label>
+      <textarea id="f_${f.name}" name="${f.name}" placeholder="${esc(f.placeholder||"")}">${v}</textarea>`;
+    if(f.type==="select") return `<label for="f_${f.name}">${esc(f.label)}</label>
+      <select id="f_${f.name}" name="${f.name}">${f.options.map(([ov,ol])=>
+        `<option value="${esc(ov)}" ${String(f.value)===String(ov)?"selected":""}>${esc(ol)}</option>`).join("")}</select>`;
+    if(f.type==="checkbox") return `<label><input type="checkbox" name="${f.name}" ${f.value?"checked":""}
+      style="width:auto"> ${esc(f.label)}</label>`;
+    return `<label for="f_${f.name}">${esc(f.label)}</label>
+      <input id="f_${f.name}" name="${f.name}" type="${f.type||"text"}" value="${v}"
+        ${f.type==="date"?'lang="en-US"':""} placeholder="${esc(f.placeholder||"")}" ${f.required?"required":""}>`;
+  };
+  root.innerHTML=`<div class="modal-back" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <form class="modal" id="modalForm"><h2>${esc(title)}</h2>${fields.map(fieldHtml).join("")}
+    <div class="actions"><button type="button" id="modalCancel">Cancel</button>
+    <button type="submit" class="primary">${esc(submitLabel)}</button></div></form></div>`;
+  const close=()=>{root.innerHTML="";};
+  document.getElementById("modalCancel").onclick=close;
+  root.firstElementChild.addEventListener("click",e=>{if(e.target===e.currentTarget)close();});
+  const first=root.querySelector("input,textarea,select"); if(first)first.focus();
+  document.getElementById("modalForm").onsubmit=e=>{
+    e.preventDefault();
+    const fd=new FormData(e.target), out={};
+    fields.forEach(f=>{ out[f.name]= f.type==="checkbox" ? !!fd.get(f.name) : String(fd.get(f.name)??"").trim(); });
+    if(onSubmit(out)!==false) close();
+  };
+}
+function confirmDo(msg,fn){ if(confirm(msg)) fn(); }
+
+/* ============================================================
+   5. Tasks — unified model, rendered everywhere
+   ============================================================ */
+function taskContext(t){
+  if(t.linkType==="project") return `${projectName(t.projectId)} · ${stageLabel(t.stage)}`;
+  if(t.linkType==="grant") return `${grantName(t.grantId)} · ${stageLabel(t.grantStage)}`;
+  return "Other";
+}
+function taskHtml(t,compact=false){
+  if(compact){
+    const today=todayStr(), overdue=t.deadline&&t.deadline<today&&t.status!=="Done";
+    const meta=[taskContext(t),t.priority==="High"?"High":"",
+      (t.status!=="To do"&&t.status!=="Done")?t.status:""].filter(Boolean).join(" · ");
+    return `<div class="task ${t.status==="Done"?"done":""}">
+      <input type="checkbox" data-action="toggle-task" data-id="${t.id}" ${t.status==="Done"?"checked":""}
+        aria-label="Mark ${esc(t.title)} done">
+      <div class="body"><button class="task-title-btn title" data-action="edit-task" data-id="${t.id}"
+        title="Edit task">${t.pinned?"📌 ":""}${esc(t.title)}</button>
+        <div class="small muted meta" title="${esc(meta)}">${esc(meta)}${overdue?' · <span class="chip overdue">Overdue</span>':""}</div>
+      </div></div>`;
+  }
+  const today=todayStr(), overdue=t.deadline&&t.deadline<today&&t.status!=="Done";
+  return `<div class="task ${t.status==="Done"?"done":""}">
+    <input type="checkbox" data-action="toggle-task" data-id="${t.id}" ${t.status==="Done"?"checked":""}
+      aria-label="Mark ${esc(t.title)} done">
+    <div class="body"><span class="title">${t.pinned?"📌 ":""}${esc(t.title)}</span>
+      <div class="small muted">${esc(taskContext(t))}
+      ${t.deadline?` · <span class="${overdue?"chip overdue":""}">${overdue?"Overdue · ":""}${fmtDateShort(t.deadline)}</span>`:""}
+      ${t.priority==="High"?' · <span class="chip a2">High</span>':""}
+      ${t.status!=="To do"&&t.status!=="Done"?` · <span class="chip a4">${esc(t.status)}${t.waitingOn?" — "+esc(t.waitingOn):""}</span>`:""}
+      ${t.recurrence&&t.recurrence!=="none"?` · ↻ ${esc(t.recurrence)}`:""}
+      ${t.link?` · <a href="${esc(t.link)}" target="_blank" rel="noopener">link</a>`:""}</div>
+      ${t.notes?`<div class="small">${esc(t.notes)}</div>`:""}</div>
+    <button class="small icon" data-action="pin-task" data-id="${t.id}" aria-label="Pin as next action" title="Pin as next action">📌</button>
+    <button class="small" data-action="edit-task" data-id="${t.id}">Edit</button>
+    <button class="small danger" data-action="delete-task" data-id="${t.id}" aria-label="Delete task">✕</button>
+  </div>`;
+}
+const taskList = list => list.length?list.map(taskHtml).join(""):'<p class="empty">Nothing here.</p>';
+function sortTasks(list){ return [...list].sort((a,b)=>
+  (a.status==="Done")-(b.status==="Done") ||
+  (b.pinned-a.pinned) ||
+  String(a.deadline||"9999").localeCompare(String(b.deadline||"9999"))); }
+function openTaskForm(existing,preset={}){
+  const t=Object.assign({title:"",notes:"",deadline:"",priority:"Normal",status:"To do",
+    waitingOn:"",link:"",recurrence:"none",pinned:false,linkType:"other",
+    projectId:"",stage:"experiments",grantId:"",grantStage:"writing"},existing||{},preset);
+  openForm(existing?"Edit task":"New task",[
+    {name:"title",label:"Title",value:t.title,required:true},
+    {name:"linkType",label:"Belongs to",type:"select",value:t.linkType,
+      options:[["other","Other task"],["project","Project"],["grant","Grant"]]},
+    {name:"projectId",label:"Project (if project task)",type:"select",value:t.projectId,
+      options:[["","—"]].concat(state.projects.map(p=>[p.id,p.title]))},
+    {name:"stage",label:"Project stage",type:"select",value:t.stage,options:PROJECT_STAGES},
+    {name:"grantId",label:"Grant (if grant task)",type:"select",value:t.grantId,
+      options:[["","—"]].concat(state.grants.map(g=>[g.id,g.title]))},
+    {name:"grantStage",label:"Grant stage",type:"select",value:t.grantStage,options:GRANT_STAGES},
+    {name:"deadline",label:"Deadline",type:"date",value:t.deadline},
+    {name:"priority",label:"Priority",type:"select",value:t.priority,options:PRIORITIES.map(p=>[p,p])},
+    {name:"status",label:"Status",type:"select",value:t.status,options:TASK_STATUSES.map(p=>[p,p])},
+    {name:"waitingOn",label:"Waiting on (person/thing)",value:t.waitingOn},
+    {name:"link",label:"Link",value:t.link,placeholder:"https://…"},
+    {name:"recurrence",label:"Recurrence",type:"select",value:t.recurrence,
+      options:[["none","None"],["daily","Daily"],["weekly","Weekly"],["monthly","Monthly"]]},
+    {name:"pinned",label:"Pin as next action",type:"checkbox",value:t.pinned},
+    {name:"notes",label:"Notes",type:"textarea",value:t.notes}
+  ],out=>{
+    if(!out.title){alert("Title is required.");return false;}
+    if(out.linkType==="project"&&!out.projectId){alert("Choose a project, or set “Belongs to” to Other.");return false;}
+    if(out.linkType==="grant"&&!out.grantId){alert("Choose a grant, or set “Belongs to” to Other.");return false;}
+    if(existing){ Object.assign(existing,out);
+      if(out.status==="Done"&&!existing.completedAt) existing.completedAt=todayStr();
+      if(out.status!=="Done") existing.completedAt=""; }
+    else state.tasks.push(Object.assign({id:uid(),created:todayStr(),completedAt:out.status==="Done"?todayStr():""},out));
+    save(); render();
+  });
+}
+function completeTask(t,done){
+  t.status=done?"Done":"To do"; t.completedAt=done?todayStr():"";
+  if(done&&t.recurrence&&t.recurrence!=="none"&&t.deadline){
+    const next=Object.assign({},t,{id:uid(),status:"To do",completedAt:"",created:todayStr()});
+    const d=new Date(t.deadline+"T12:00:00");
+    if(t.recurrence==="daily")d.setDate(d.getDate()+1);
+    if(t.recurrence==="weekly")d.setDate(d.getDate()+7);
+    if(t.recurrence==="monthly")d.setMonth(d.getMonth()+1);
+    next.deadline=todayStr(d); state.tasks.push(next);
+  }
+  save(); render();
+}
+
+/* ============================================================
+   6. Dashboard computations
+   ============================================================ */
+function upcomingItems(){
+  const today=todayStr(), limit=addDays(today,30), items=[];
+  state.tasks.filter(t=>t.status!=="Done"&&t.deadline>=today&&t.deadline<=limit)
+    .forEach(t=>items.push({date:t.deadline,label:t.title,kind:"Task"}));
+  state.grants.forEach(g=>{
+    if(g.externalDeadline>=today&&g.externalDeadline<=limit)
+      items.push({date:g.externalDeadline,label:g.title+" — external deadline",kind:"Grant"});
+    if(g.internalDeadline>=today&&g.internalDeadline<=limit)
+      items.push({date:g.internalDeadline,label:g.title+" — internal deadline",kind:"Grant"});
+  });
+  state.projects.forEach(p=>PROJECT_STAGES.forEach(([k,label])=>{
+    const st=p.stages[k];
+    if(st&&st.status!=="Not relevant"&&st.target>=today&&st.target<=limit)
+      items.push({date:st.target,label:`${p.title} · ${label} target`,kind:"Stage"});
+  }));
+  return items.sort((a,b)=>a.date.localeCompare(b.date));
+}
+function readingStats(){
+  const now=new Date(), ym=todayStr().slice(0,7);
+  const prev=new Date(now.getFullYear(),now.getMonth()-1,15), pym=todayStr(prev).slice(0,7);
+  const read=state.literature.filter(p=>p.status==="read");
+  return {thisMonth:read.filter(p=>(p.finishedDate||"").startsWith(ym)).length,
+          lastMonth:read.filter(p=>(p.finishedDate||"").startsWith(pym)).length,
+          recent:[...read].sort((a,b)=>String(b.finishedDate).localeCompare(String(a.finishedDate))).slice(0,5)};
+}
+function backupBanner(){
+  const hasData=state.projects.length||state.tasks.length||state.grants.length;
+  if(!hasData) return "";
+  const last=state.meta.lastExport;
+  const stale=!last||(Date.now()-new Date(last).getTime()>30*864e5);
+  if(!stale) return "";
+  return `<div class="banner">💾 ${last?"Your last backup export was over 30 days ago.":"You haven't exported a backup yet."}
+    Your data lives only in this browser — <button class="small" data-action="export">Export JSON backup</button></div>`;
+}
+function viewDashboard(){
+  const today=todayStr();
+  const open=state.tasks.filter(t=>t.status!=="Done");
+  const dueToday=sortTasks(open.filter(t=>t.deadline===today));
+  const overdue=sortTasks(open.filter(t=>t.deadline&&t.deadline<today));
+  const pinned=sortTasks(open.filter(t=>t.pinned));
+  const week=[...Array(7)].map((_,i)=>addDays(today,i));
+  const upcoming=upcomingItems();
+  const rs=readingStats(), diff=rs.thisMonth-rs.lastMonth;
+  const doneCount=state.tasks.filter(t=>t.status==="Done").length;
+  const j=state.journal[today]||{};
+  const dayHtml=d=>{
+    const tasks=sortTasks(state.tasks.filter(t=>t.deadline===d));
+    const marks=[];
+    state.grants.forEach(g=>{
+      if(g.externalDeadline===d)marks.push(`<div class="small mark" title="${esc(g.title)}">🎓 ${esc(g.title)} deadline</div>`);
+      if(g.internalDeadline===d)marks.push(`<div class="small mark" title="${esc(g.title)}">🎓 ${esc(g.title)} internal</div>`);});
+    state.projects.forEach(p=>PROJECT_STAGES.forEach(([k,label])=>{
+      const st=p.stages[k];
+      if(st&&st.status!=="Not relevant"&&st.target===d)
+        marks.push(`<div class="small mark" title="${esc(p.title)} · ${label}">◆ ${esc(p.title)} · ${label}</div>`);}));
+    const dd=new Date(d+"T12:00:00");
+    return `<div class="day ${d===today?"today":""}">
+      <h4><span>${dd.toLocaleDateString(LOCALE,{weekday:"short"})} ${fmtDateShort(d)}</span>
+      <button class="small icon" data-action="add-task-day" data-date="${d}"
+        aria-label="Add task due ${fmtDate(d)}">+</button></h4>
+      ${marks.join("")}${tasks.length?tasks.map(t=>taskHtml(t,true)).join(""):'<p class="empty small">—</p>'}</div>`;
+  };
+  return `<h1>${new Date().toLocaleDateString(LOCALE,{weekday:"long",month:"long",day:"numeric",year:"numeric"})}</h1>
+  ${backupBanner()}
+  ${!state.projects.length&&!state.tasks.length?`<div class="card"><h2>Welcome 👋</h2>
+    <p>This is your private research project manager. Everything is stored only in this browser.</p>
+    <div class="row"><button class="primary" data-action="load-demo">Load demo data</button>
+    <button data-action="add-project">Create my first project</button>
+    <button data-action="import">Import a backup</button></div></div>`:""}
+  <div class="card"><h2>Quick add</h2><form id="quickAdd" class="row">
+    <input name="title" class="grow" placeholder="New task…" aria-label="Quick add task title" required>
+    <input name="deadline" type="date" lang="en-US" value="${today}" style="width:auto" aria-label="Quick add deadline">
+    <button class="primary" type="submit">Add</button></form></div>
+  <div class="grid cols2">
+    <section class="card"><h2>Today</h2>${taskList(dueToday)}
+      ${pinned.length?`<h3>📌 Pinned next actions</h3>${taskList(pinned)}`:""}</section>
+    <section class="card"><h2>Overdue</h2>${taskList(overdue)}</section>
+  </div>
+  <section class="card"><h2>This week</h2><div class="week">${week.map(dayHtml).join("")}</div></section>
+  <div class="grid cols2">
+    <section class="card"><h2>Upcoming deadlines <span class="muted small">(next month)</span></h2>
+      ${upcoming.length?upcoming.map(i=>`<div class="task"><div class="body">
+        <span class="chip">${esc(i.kind)}</span> ${esc(i.label)}
+        <div class="small muted">${fmtDate(i.date)}</div></div></div>`).join("")
+        :'<p class="empty">No deadlines in the next month.</p>'}</section>
+    <section class="card"><h2>Today's journal</h2>
+      <label for="dashJournal">Notes for today</label>
+      <textarea id="dashJournal" placeholder="Anything about today…">${esc(j.text||"")}</textarea>
+      <p class="small muted">Autosaves. Full prompts in the Journal tab.</p></section>
+  </div>
+  <div class="grid cols3">
+    <section class="card"><h2>Panels</h2>
+      <p>📁 ${state.projects.length} projects · 🎓 ${state.grants.length} grants<br>
+      ✓ ${doneCount}/${state.tasks.length} tasks done · 📖 ${state.literature.filter(p=>p.status==="want").length} papers queued</p>
+      <div class="bar" aria-label="Task completion"><i style="width:${state.tasks.length?Math.round(doneCount/state.tasks.length*100):0}%"></i></div></section>
+    <section class="card"><h2>Progress glance</h2>
+      ${state.projects.length?state.projects.map(p=>{
+        const rel=PROJECT_STAGES.filter(([k])=>p.stages[k].status!=="Not relevant");
+        const done=rel.filter(([k])=>p.stages[k].status==="Done").length;
+        const active=rel.filter(([k])=>p.stages[k].status==="Active").map(([,l])=>l);
+        return `<p class="small"><strong>${esc(p.title)}</strong> — ${done}/${rel.length} stages done
+          ${active.length?`<br><span class="chip a3">Active: ${esc(active.join(", "))}</span>`:""}</p>`;}).join("")
+        :'<p class="empty">No projects yet.</p>'}</section>
+    <section class="card"><h2>Reading</h2>
+      <p><strong>${rs.thisMonth}</strong> read this month
+      <span class="muted">(${diff>=0?"+":""}${diff} vs last month's ${rs.lastMonth})</span></p>
+      ${rs.recent.length?rs.recent.map(p=>`<div class="small">📄 ${esc(p.title)}
+        <span class="muted">${fmtDateShort(p.finishedDate)}</span></div>`).join("")
+        :'<p class="empty">No finished papers yet.</p>'}</section>
+  </div>`;
+}
+
+/* ============================================================
+   7. Projects view
+   ============================================================ */
+function stageMatrix(){
+  if(!state.projects.length) return "";
+  return `<section class="card"><h2>Stage matrix</h2><div style="overflow:auto">
+  <table class="matrix"><thead><tr><th>Project</th>${PROJECT_STAGES.map(([,l])=>`<th>${l}</th>`).join("")}</tr></thead>
+  <tbody>${state.projects.map(p=>`<tr><td><strong>${esc(p.title)}</strong></td>
+    ${PROJECT_STAGES.map(([k])=>{const st=p.stages[k];
+      const icon={"Done":"✓","Active":"●","Not relevant":"—","Not started":"○"}[st.status]||"○";
+      return `<td class="${st.status==="Not relevant"?"nr":""}">${icon} ${esc(st.status)}
+        ${st.target&&st.status!=="Not relevant"?`<br><span class="muted">${fmtDateShort(st.target)}</span>`:""}</td>`;}).join("")}
+    </tr>`).join("")}</tbody></table></div></section>`;
+}
+function viewProjects(){
+  const cards=state.projects.map(p=>{
+    const pinned=state.tasks.filter(t=>t.pinned&&t.linkType==="project"&&t.projectId===p.id&&t.status!=="Done");
+    return `<section class="card"><div class="row"><h2 class="grow">${esc(p.title)}</h2>
+      <span class="chip">${esc(p.status||"Active")}</span>
+      <button class="small" data-action="edit-project" data-id="${p.id}">Edit</button>
+      <button class="small danger" data-action="delete-project" data-id="${p.id}">Delete</button></div>
+      ${p.about?`<p>${esc(p.about)}</p>`:""}
+      <p class="small muted">${[p.funding&&"Funding: "+p.funding,p.journal&&"Journal: "+p.journal,
+        p.collaborators&&"With: "+p.collaborators].filter(Boolean).map(esc).join(" · ")}
+        ${(p.tags||"").split(",").filter(x=>x.trim()).map(x=>`<span class="chip a5">${esc(x.trim())}</span>`).join(" ")}</p>
+      ${pinned.length?`<h3>📌 Next action</h3>${taskList(sortTasks(pinned))}`:""}
+      ${PROJECT_STAGES.map(([k,label])=>{const st=p.stages[k];
+        const tasks=sortTasks(state.tasks.filter(t=>t.linkType==="project"&&t.projectId===p.id&&t.stage===k));
+        return `<div class="stage ${st.status==="Not relevant"?"nr":""}">
+        <div class="row"><strong class="grow">${label}</strong>
+          <span class="chip ${st.status==="Active"?"a3":st.status==="Done"?"a4":""}">${esc(st.status)}</span>
+          ${st.target?`<span class="small muted">target ${fmtDate(st.target)}</span>`:""}
+          <button class="small" data-action="edit-stage" data-project="${p.id}" data-stage="${k}">Stage…</button>
+          <button class="small" data-action="add-task" data-linktype="project" data-project="${p.id}" data-stage="${k}">+ Task</button></div>
+        ${st.notes?`<p class="small">${esc(st.notes)}</p>`:""}
+        ${tasks.length?taskList(tasks):""}</div>`;}).join("")}
+    </section>`;}).join("");
+  return `<div class="row"><h1 class="grow">Projects</h1>
+    <button class="primary" data-action="add-project">+ New project</button></div>
+    ${stageMatrix()}${cards||'<div class="card"><p class="empty">No projects yet.</p></div>'}`;
+}
+function openProjectForm(existing){
+  const p=existing||{title:"",about:"",funding:"",journal:"",collaborators:"",tags:"",status:"Active"};
+  openForm(existing?"Edit project":"New project",[
+    {name:"title",label:"Project title",value:p.title,required:true},
+    {name:"about",label:"What is it about?",type:"textarea",value:p.about},
+    {name:"funding",label:"Funding support",value:p.funding},
+    {name:"journal",label:"Target / submitted journal",value:p.journal},
+    {name:"collaborators",label:"Collaborators",value:p.collaborators},
+    {name:"tags",label:"Theme tags (comma-separated)",value:p.tags,placeholder:"multiomics, resilience"},
+    {name:"status",label:"Project status",type:"select",value:p.status,
+      options:["Active","Paused","Completed","Archived"].map(x=>[x,x])}
+  ],out=>{ if(!out.title){alert("Title is required.");return false;}
+    if(existing)Object.assign(existing,out);
+    else state.projects.push(Object.assign({id:uid(),stages:emptyStages(PROJECT_STAGES)},out));
+    save();render(); });
+}
+function openStageForm(project,stageKey){
+  const st=project.stages[stageKey];
+  openForm(`${project.title} · ${stageLabel(stageKey)}`,[
+    {name:"status",label:"Stage status",type:"select",value:st.status,options:STAGE_STATUSES.map(x=>[x,x])},
+    {name:"target",label:"Target date",type:"date",value:st.target},
+    {name:"notes",label:"Notes",type:"textarea",value:st.notes}
+  ],out=>{Object.assign(st,out);save();render();});
+}
+
+/* ============================================================
+   8. Grants view
+   ============================================================ */
+function viewGrants(){
+  const pipeline=`<section class="card"><h2>Pipeline</h2><div class="pipeline">
+    ${GRANT_PIPELINE.map(s=>`<div class="pipe-col"><strong>${s}</strong>
+      <div class="muted small">${state.grants.filter(g=>g.status===s).length}</div>
+      ${state.grants.filter(g=>g.status===s).map(g=>`<div class="small">🎓 ${esc(g.title)}</div>`).join("")}
+      </div>`).join("")}</div></section>`;
+  const cards=state.grants.map(g=>{
+    const pinned=state.tasks.filter(t=>t.pinned&&t.linkType==="grant"&&t.grantId===g.id&&t.status!=="Done");
+    return `<section class="card"><div class="row"><h2 class="grow">${esc(g.title)}</h2>
+      <span class="chip a2">${esc(g.status)}</span>
+      <button class="small" data-action="edit-grant" data-id="${g.id}">Edit</button>
+      <button class="small danger" data-action="delete-grant" data-id="${g.id}">Delete</button></div>
+      <p class="small muted">${[g.funder,g.amount].filter(Boolean).map(esc).join(" · ")}
+      ${g.externalDeadline?` · External: <strong>${fmtDate(g.externalDeadline)}</strong>`:""}
+      ${g.internalDeadline?` · Internal: ${fmtDate(g.internalDeadline)}`:""}
+      ${g.link?` · <a href="${esc(g.link)}" target="_blank" rel="noopener">program page</a>`:""}</p>
+      ${g.notes?`<p>${esc(g.notes)}</p>`:""}
+      ${pinned.length?`<h3>📌 Next action</h3>${taskList(sortTasks(pinned))}`:""}
+      <h3>Eligibility checklist</h3>
+      ${g.conditions.map((c,i)=>`<div class="row"><label style="margin:0">
+        <input type="checkbox" data-action="toggle-condition" data-grant="${g.id}" data-index="${i}"
+        ${c.done?"checked":""} style="width:auto"> ${esc(c.text)}</label>
+        <button class="small danger icon" data-action="delete-condition" data-grant="${g.id}" data-index="${i}"
+        aria-label="Delete condition">✕</button></div>`).join("")||'<p class="empty">No conditions yet.</p>'}
+      <form class="row cond-add" data-grant="${g.id}" style="margin-top:.5rem">
+        <input name="text" class="grow" placeholder="Add eligibility condition…" aria-label="New eligibility condition" required>
+        <button class="small" type="submit">Add</button></form>
+      ${GRANT_STAGES.map(([k,label])=>{const st=g.stages[k];
+        const tasks=sortTasks(state.tasks.filter(t=>t.linkType==="grant"&&t.grantId===g.id&&t.grantStage===k));
+        return `<div class="stage"><div class="row"><strong class="grow">${label}</strong>
+          ${st.target?`<span class="small muted">target ${fmtDate(st.target)}</span>`:""}
+          <button class="small" data-action="edit-grant-stage" data-grant="${g.id}" data-stage="${k}">Stage…</button>
+          <button class="small" data-action="add-task" data-linktype="grant" data-grant="${g.id}" data-stage="${k}">+ Task</button></div>
+          ${st.notes?`<p class="small">${esc(st.notes)}</p>`:""}${tasks.length?taskList(tasks):""}</div>`;}).join("")}
+    </section>`;}).join("");
+  return `<div class="row"><h1 class="grow">Grants</h1>
+    <button class="primary" data-action="add-grant">+ New grant</button></div>
+    ${pipeline}${cards||'<div class="card"><p class="empty">No grants yet.</p></div>'}`;
+}
+function openGrantForm(existing){
+  const g=existing||{title:"",funder:"",amount:"",externalDeadline:"",internalDeadline:"",
+    link:"",notes:"",status:"Candidate"};
+  openForm(existing?"Edit grant":"New grant",[
+    {name:"title",label:"Title / program",value:g.title,required:true},
+    {name:"funder",label:"Funder",value:g.funder},
+    {name:"amount",label:"Amount",value:g.amount,placeholder:"$80,000 / 1 year"},
+    {name:"status",label:"Pipeline status",type:"select",value:g.status,options:GRANT_PIPELINE.map(x=>[x,x])},
+    {name:"externalDeadline",label:"External deadline",type:"date",value:g.externalDeadline},
+    {name:"internalDeadline",label:"Internal deadline",type:"date",value:g.internalDeadline},
+    {name:"link",label:"Program link",value:g.link,placeholder:"https://…"},
+    {name:"notes",label:"Notes",type:"textarea",value:g.notes}
+  ],out=>{ if(!out.title){alert("Title is required.");return false;}
+    if(existing)Object.assign(existing,out);
+    else state.grants.push(Object.assign({id:uid(),conditions:[],stages:emptyStages(GRANT_STAGES)},out));
+    save();render(); });
+}
+
+/* ============================================================
+   9. Other tasks view
+   ============================================================ */
+let otherFilter="open", otherSearch="";
+function viewOther(){
+  let list=state.tasks.filter(t=>t.linkType==="other");
+  if(otherFilter==="open")list=list.filter(t=>t.status!=="Done");
+  if(otherFilter==="done")list=list.filter(t=>t.status==="Done");
+  if(otherSearch)list=list.filter(t=>(t.title+" "+t.notes).toLowerCase().includes(otherSearch.toLowerCase()));
+  return `<div class="row"><h1 class="grow">Other Tasks</h1>
+    <button class="primary" data-action="add-task" data-linktype="other">+ New task</button></div>
+  <section class="card"><div class="row">
+    <input id="otherSearch" class="grow" placeholder="Search…" value="${esc(otherSearch)}" aria-label="Search other tasks">
+    <select id="otherFilter" style="width:auto" aria-label="Filter other tasks">
+      ${[["open","Open"],["done","Done"],["all","All"]].map(([v,l])=>
+        `<option value="${v}" ${otherFilter===v?"selected":""}>${l}</option>`).join("")}</select></div>
+    ${taskList(sortTasks(list))}</section>`;
+}
+
+/* ============================================================
+   10. Daily journal
+   ============================================================ */
+let journalDate=todayStr(), journalSearch="";
+function viewJournal(){
+  const e=state.journal[journalDate]||{text:"",done:"",blocked:"",tomorrow:""};
+  const dates=Object.keys(state.journal).sort().reverse()
+    .filter(d=>{const x=state.journal[d];
+      return !journalSearch||JSON.stringify(x).toLowerCase().includes(journalSearch.toLowerCase());});
+  return `<h1>Daily Journal</h1>
+  <section class="card"><div class="row">
+    <input type="date" lang="en-US" id="journalDate" value="${journalDate}" style="width:auto" aria-label="Journal date">
+    <strong>${fmtDate(journalDate)}</strong></div>
+    <label for="jText">Journal</label><textarea id="jText" data-jfield="text"
+      placeholder="Anything about today…">${esc(e.text)}</textarea>
+    <div class="grid cols3">
+      <div><label for="jDone">Done today</label><textarea id="jDone" data-jfield="done">${esc(e.done)}</textarea></div>
+      <div><label for="jBlocked">Blocked by</label><textarea id="jBlocked" data-jfield="blocked">${esc(e.blocked)}</textarea></div>
+      <div><label for="jTomorrow">Tomorrow's focus</label><textarea id="jTomorrow" data-jfield="tomorrow">${esc(e.tomorrow)}</textarea></div>
+    </div><p class="small muted">Autosaves as you type.</p></section>
+  <section class="card"><h2>Past entries</h2>
+    <input id="journalSearch" placeholder="Search journal…" value="${esc(journalSearch)}" aria-label="Search journal">
+    ${dates.length?dates.map(d=>{const x=state.journal[d];
+      return `<div class="task"><div class="body"><button class="small" data-action="open-journal" data-date="${d}">${fmtDate(d)}</button>
+      <div class="small">${esc((x.text||x.done||"").slice(0,160))}</div></div>
+      <button class="small danger" data-action="delete-journal" data-date="${d}">Delete</button></div>`;}).join("")
+      :'<p class="empty">No entries yet.</p>'}</section>`;
+}
+
+/* ============================================================
+   11. Literature — manual + optional DOI/PMID/title lookup
+   (public Crossref / Europe PMC APIs; graceful offline failure)
+   ============================================================ */
+let litMonth=todayStr().slice(0,7);
+function paperHtml(p){
+  return `<div class="task"><div class="body"><strong>${esc(p.title)}</strong>
+    <div class="small muted">${[p.authors,p.journal,p.date&&fmtDate(p.date)].filter(Boolean).map(esc).join(" · ")}
+    ${p.doi?` · DOI: ${esc(p.doi)}`:""}${p.pmid?` · PMID: ${esc(p.pmid)}`:""}
+    ${p.link?` · <a href="${esc(p.link)}" target="_blank" rel="noopener">open</a>`:""}</div>
+    ${p.summary?`<div class="small">${esc(p.summary.slice(0,300))}${p.summary.length>300?"…":""}</div>`:""}
+    ${p.note?`<div class="small">📝 ${esc(p.note)}</div>`:""}
+    ${p.status==="read"?`<div class="small muted">Finished ${fmtDate(p.finishedDate)}</div>`:""}</div>
+    ${p.status==="want"?`<button class="small" data-action="mark-read" data-id="${p.id}">Mark read</button>`:""}
+    <button class="small" data-action="edit-paper" data-id="${p.id}">Edit</button>
+    <button class="small danger" data-action="delete-paper" data-id="${p.id}" aria-label="Delete paper">✕</button></div>`;
+}
+function viewLiterature(){
+  const rs=readingStats(), diff=rs.thisMonth-rs.lastMonth;
+  const readInMonth=state.literature.filter(p=>p.status==="read"&&(p.finishedDate||"").startsWith(litMonth));
+  const want=state.literature.filter(p=>p.status==="want");
+  const sug=state.suggestions.month===todayStr().slice(0,7)
+    ? state.suggestions.ids.map(id=>byId(state.literature,id)).filter(p=>p&&p.status==="want") : [];
+  return `<div class="row"><h1 class="grow">Literature</h1>
+    <button class="primary" data-action="add-paper">+ Add paper</button></div>
+  <section class="card"><h2>Look up a paper</h2>
+    <form id="lookupForm" class="row"><input name="q" class="grow"
+      placeholder="Paste a DOI, PMID, or exact title…" aria-label="DOI, PMID, or title lookup" required>
+      <button class="primary" type="submit">Look up</button></form>
+    <p class="small muted">Uses public Crossref/Europe PMC services when online. Offline? Add manually instead.</p>
+    <p id="lookupMsg" class="small" role="status"></p></section>
+  <section class="card"><h2>This month's suggestions</h2>
+    <p class="small muted">Five random picks from your own want-to-read queue.</p>
+    ${sug.length?sug.map(paperHtml).join(""):'<p class="empty">No suggestions drawn yet this month.</p>'}
+    <button data-action="draw-suggestions" ${want.length?"":"disabled"}>🎲 Draw 5 from want-to-read</button></section>
+  <section class="card"><h2>Want to read (${want.length})</h2>
+    ${want.length?want.map(paperHtml).join(""):'<p class="empty">Queue is empty.</p>'}</section>
+  <section class="card"><div class="row"><h2 class="grow">Read in
+    <input type="month" lang="en-US" id="litMonth" value="${litMonth}" style="width:auto" aria-label="Literature month"></h2></div>
+    <p class="small muted">${monthLabel(litMonth)} · ${rs.thisMonth} read this month
+      (${diff>=0?"+":""}${diff} vs last month)</p>
+    ${readInMonth.length?readInMonth.map(paperHtml).join(""):'<p class="empty">Nothing finished this month.</p>'}</section>`;
+}
+function openPaperForm(existing,prefill={}){
+  const p=Object.assign({title:"",authors:"",journal:"",date:"",doi:"",pmid:"",link:"",
+    summary:"",status:"want",finishedDate:"",note:""},existing||{},prefill);
+  openForm(existing?"Edit paper":"Add paper",[
+    {name:"title",label:"Title",value:p.title,required:true},
+    {name:"authors",label:"Authors",value:p.authors},
+    {name:"journal",label:"Journal",value:p.journal},
+    {name:"date",label:"Publication date",type:"date",value:p.date},
+    {name:"doi",label:"DOI",value:p.doi},{name:"pmid",label:"PMID",value:p.pmid},
+    {name:"link",label:"Link",value:p.link,placeholder:"https://…"},
+    {name:"status",label:"Status",type:"select",value:p.status,
+      options:[["want","Want to read"],["read","Read"]]},
+    {name:"finishedDate",label:"Finished reading",type:"date",value:p.finishedDate},
+    {name:"summary",label:"Abstract / summary",type:"textarea",value:p.summary},
+    {name:"note",label:"My note",type:"textarea",value:p.note}
+  ],out=>{ if(!out.title){alert("Title is required.");return false;}
+    if(out.status==="read"&&!out.finishedDate)out.finishedDate=todayStr();
+    if(existing)Object.assign(existing,out);
+    else state.literature.push(Object.assign({id:uid()},out));
+    save();render(); });
+}
+async function lookupPaper(q){
+  q=q.trim();
+  const doiMatch=q.match(/10\.\d{4,9}\/[^\s"<>]+/);
+  const isPmid=/^\d{6,9}$/.test(q);
+  // Europe PMC first (has abstracts), Crossref fallback for DOIs.
+  try{
+    const query=doiMatch?`DOI:"${doiMatch[0]}"`:isPmid?`EXT_ID:${q}`:`TITLE:"${q.replace(/"/g,"")}"`;
+    const r=await fetch("https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&pageSize=1&resultType=core&query="
+      +encodeURIComponent(query));
+    if(r.ok){ const j=await r.json(); const x=j.resultList&&j.resultList.result&&j.resultList.result[0];
+      if(x) return {title:x.title||"",authors:x.authorString||"",journal:(x.journalInfo&&x.journalInfo.journal&&x.journalInfo.journal.title)||"",
+        date:x.firstPublicationDate||"",doi:x.doi||"",pmid:x.pmid||"",
+        link:x.pmid?`https://pubmed.ncbi.nlm.nih.gov/${x.pmid}/`:(x.doi?`https://doi.org/${x.doi}`:""),
+        summary:(x.abstractText||"").replace(/<[^>]+>/g,"")}; }
+  }catch(e){/* offline — fall through */}
+  if(doiMatch){
+    try{
+      const r=await fetch("https://api.crossref.org/works/"+encodeURIComponent(doiMatch[0]));
+      if(r.ok){ const m=(await r.json()).message;
+        const dp=(m.published&&m.published["date-parts"]&&m.published["date-parts"][0])||[];
+        return {title:(m.title||[])[0]||"",journal:(m["container-title"]||[])[0]||"",
+          authors:(m.author||[]).map(a=>[a.given,a.family].filter(Boolean).join(" ")).join(", "),
+          date:dp.length?`${dp[0]}-${String(dp[1]||1).padStart(2,"0")}-${String(dp[2]||1).padStart(2,"0")}`:"",
+          doi:m.DOI||doiMatch[0],pmid:"",link:"https://doi.org/"+(m.DOI||doiMatch[0]),
+          summary:(m.abstract||"").replace(/<[^>]+>/g,"")}; }
+    }catch(e){/* offline */}
+  }
+  return null;
+}
+
+/* ============================================================
+   12. Progress view
+   ============================================================ */
+function viewProgress(){
+  const today=todayStr(), weekAgo=addDays(today,-7);
+  const done=state.tasks.filter(t=>t.status==="Done");
+  const doneWeek=done.filter(t=>t.completedAt>=weekAgo);
+  const overdue=state.tasks.filter(t=>t.status!=="Done"&&t.deadline&&t.deadline<today);
+  const atRisk=state.tasks.filter(t=>["Waiting","Blocked"].includes(t.status));
+  const workload=PROJECT_STAGES.map(([k,label])=>({label,
+    n:state.tasks.filter(t=>t.linkType==="project"&&t.stage===k&&t.status!=="Done").length}));
+  const maxW=Math.max(1,...workload.map(w=>w.n));
+  return `<h1>Progress</h1>
+  <div class="grid cols3">
+    <section class="card"><h2>Tasks</h2><p><strong>${done.length}/${state.tasks.length}</strong> done</p>
+      <div class="bar"><i style="width:${state.tasks.length?Math.round(done.length/state.tasks.length*100):0}%"></i></div>
+      <p class="small muted">${doneWeek.length} completed in the last 7 days</p></section>
+    <section class="card"><h2>Overdue (${overdue.length})</h2>${taskList(sortTasks(overdue))}</section>
+    <section class="card"><h2>Waiting / blocked (${atRisk.length})</h2>${taskList(sortTasks(atRisk))}</section>
+  </div>
+  ${stageMatrix()}
+  <div class="grid cols2">
+    <section class="card"><h2>Grants pipeline</h2>
+      ${GRANT_PIPELINE.map(s=>`<p class="small"><span class="chip">${s}</span>
+        ${state.grants.filter(g=>g.status===s).length}</p>`).join("")}</section>
+    <section class="card"><h2>Open workload by stage</h2>
+      ${workload.map(w=>`<p class="small">${w.label} — ${w.n}</p>
+        <div class="bar"><i style="width:${Math.round(w.n/maxW*100)}%"></i></div>`).join("")}</section>
+  </div>
+  <section class="card"><h2>Per-project completion</h2>
+    ${state.projects.length?state.projects.map(p=>{
+      const rel=PROJECT_STAGES.filter(([k])=>p.stages[k].status!=="Not relevant");
+      const d=rel.filter(([k])=>p.stages[k].status==="Done").length;
+      const tasks=state.tasks.filter(t=>t.linkType==="project"&&t.projectId===p.id);
+      const td=tasks.filter(t=>t.status==="Done").length;
+      return `<p class="small"><strong>${esc(p.title)}</strong> — stages ${d}/${rel.length},
+        tasks ${td}/${tasks.length}</p>
+        <div class="bar"><i style="width:${rel.length?Math.round(d/rel.length*100):0}%"></i></div>`;}).join("")
+      :'<p class="empty">No projects yet.</p>'}</section>`;
+}
+
+/* ============================================================
+   13. Settings — palettes, backdrop image, data management
+   ============================================================ */
+function viewSettings(){
+  const s=state.settings;
+  const cats=[...new Set(PALETTES.map(p=>p.category))];
+  const paletteCard=p=>`<button class="palette ${s.paletteId===p.id&&!s.useImageColors?"selected":""}"
+      data-action="pick-palette" data-id="${p.id}" aria-label="Use palette ${esc(p.name)}">
+    <span class="strip">${p.colors.map(c=>`<i style="background:${c}"></i>`).join("")}</span>
+    <span class="small">${esc(p.name)}</span></button>`;
+  return `<h1>Settings</h1>
+  <section class="card"><h2>Tool name</h2>
+    <p class="small muted">Make it yours — special characters and emoji are welcome, e.g. “🧠 My Lab Planner ✨”.</p>
+    <label for="toolName">Name shown in the header and browser tab</label>
+    <input id="toolName" type="text" maxlength="80" value="${esc(s.toolName||"")}"
+      placeholder="Research Project Manager" autocomplete="off">
+  </section>
+  <section class="card"><h2>Backdrop image</h2>
+    <p class="small muted">Upload your own image to sit behind the dashboard. It's compressed and stored
+    only in this browser; a frosted veil keeps text readable. We can also match the color palette to it.</p>
+    <div class="row">
+      <button data-action="upload-backdrop">${s.backdrop?"Replace image":"Upload image"}</button>
+      ${s.backdrop?'<button class="danger" data-action="remove-backdrop">Remove image</button>':""}
+      <label style="margin:0"><input type="checkbox" id="useImageColors" ${s.useImageColors?"checked":""}
+        ${s.customPalette?"":"disabled"} style="width:auto"> Use colors matched to my image</label>
+    </div>
+    ${s.customPalette?`<p class="small">Image-matched palette:</p>
+      <div class="swatches">${s.customPalette.colors.map(c=>
+        `<span class="swatch" title="${c}" style="background:${c};display:inline-block"></span>`).join("")}</div>`:""}
+  </section>
+  <section class="card"><h2>Color palettes</h2>
+    <p class="small muted">Preset color palettes are credited to
+    <a href="https://wondernote.org/color-palettes-for-web-digital-blog-graphic-design-with-hexadecimal-codes/"
+      target="_blank" rel="noopener">WonderNote</a> (wondernote.org), plus the default signature palette.
+    Background, surface, accents, and text colors are derived automatically with readable contrast.</p>
+    ${cats.map(cat=>`<h3>${esc(cat)}</h3><div class="grid cols3">
+      ${PALETTES.filter(p=>p.category===cat).map(paletteCard).join("")}</div>`).join("")}
+  </section>
+  <section class="card"><h2>Appearance</h2>
+    <label><input type="checkbox" id="darkSetting" ${s.dark?"checked":""} style="width:auto"> Dark mode</label>
+  </section>
+  <section class="card"><h2>Your data</h2>
+    <p class="small muted">Stored only in this browser (localStorage).
+    ${state.meta.lastExport?`Last backup export: ${fmtDate(state.meta.lastExport.slice(0,10))}.`:"No backup exported yet."}</p>
+    <div class="row">
+      <button class="primary" data-action="export">Export JSON backup</button>
+      <button data-action="import">Import JSON backup</button>
+      <button data-action="load-demo">Load demo data</button>
+      ${state.meta.demoLoaded?'<button data-action="clear-demo">Clear demo data</button>':""}
+      <button class="danger" data-action="clear-all">Clear all data</button>
+    </div></section>`;
+}
+function handleBackdropFile(file){
+  const img=new Image(), url=URL.createObjectURL(file);
+  img.onload=()=>{
+    URL.revokeObjectURL(url);
+    const palette=extractPalette(img);
+    // Compress: max 1600px wide JPEG, shrink further if storage would overflow.
+    let scale=Math.min(1,1600/img.width), dataUrl="";
+    for(let attempt=0;attempt<5;attempt++){
+      const c=document.createElement("canvas");
+      c.width=Math.round(img.width*scale); c.height=Math.round(img.height*scale);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      dataUrl=c.toDataURL("image/jpeg",0.82-attempt*0.12);
+      if(dataUrl.length<1_600_000) break;
+      scale*=0.7;
+    }
+    if(dataUrl.length>=2_400_000){alert("That image is too large to store locally even after compression. Try a smaller one.");return;}
+    state.settings.backdrop=dataUrl;
+    if(palette){ state.settings.customPalette=palette; state.settings.useImageColors=true; }
+    save(); applyTheme(); render();
+  };
+  img.onerror=()=>alert("Could not read that image file.");
+  img.src=url;
+}
+
+/* ============================================================
+   14. Demo data (clearly fictional) & backup export/import
+   ============================================================ */
+function loadDemo(){
+  const t=todayStr(), d=n=>addDays(t,n);
+  const p1={id:uid(),title:"Demo: Spatial atlas of the aging hippocampus",demo:true,
+    about:"Fictional example project — replace with your own.",funding:"Demo Foundation Grant",
+    journal:"Nature Neuroscience (target)",collaborators:"A. Example, B. Sample",
+    tags:"spatial transcriptomics, aging",status:"Active",stages:emptyStages(PROJECT_STAGES)};
+  p1.stages.experiments={status:"Done",target:d(-20),notes:"Sections collected."};
+  p1.stages.analyses={status:"Active",target:d(14),notes:"Cell-type annotation in progress."};
+  p1.stages.writing={status:"Active",target:d(40),notes:"Drafting intro + results."};
+  p1.stages.data_release={status:"Not started",target:d(90),notes:"Deposit counts + code on publication."};
+  const p2={id:uid(),title:"Demo: Reanalysis of public snRNA-seq cohorts",demo:true,
+    about:"Fictional computational project (no wet lab).",funding:"",journal:"",collaborators:"",
+    tags:"snRNA-seq, reanalysis",status:"Active",stages:emptyStages(PROJECT_STAGES)};
+  p2.stages.experiments={status:"Not relevant",target:"",notes:"Public data only."};
+  p2.stages.analyses={status:"Active",target:d(7),notes:"Harmonizing cohorts."};
+  const g={id:uid(),title:"Demo Early-Career Fellowship",demo:true,funder:"Example Foundation",
+    amount:"$60,000 / 1 year",status:"Writing",externalDeadline:d(25),internalDeadline:d(18),
+    link:"",notes:"Fictional grant for demonstration.",
+    conditions:[{text:"PhD conferred by start date",done:true},
+                {text:"Host institution letter",done:false},
+                {text:"Two reference letters",done:false}],
+    stages:emptyStages(GRANT_STAGES)};
+  g.stages.writing={status:"Active",target:d(12),notes:"Specific aims draft."};
+  const mk=(o)=>Object.assign({id:uid(),notes:"",deadline:"",priority:"Normal",status:"To do",
+    waitingOn:"",link:"",recurrence:"none",pinned:false,linkType:"other",projectId:"",stage:"experiments",
+    grantId:"",grantStage:"writing",created:t,completedAt:"",demo:true},o);
+  state.projects.push(p1,p2); state.grants.push(g);
+  state.tasks.push(
+    mk({title:"Finish cell-type annotation QC",linkType:"project",projectId:p1.id,stage:"analyses",
+        deadline:t,priority:"High",pinned:true,status:"In progress"}),
+    mk({title:"Draft Figure 2 legend",linkType:"project",projectId:p1.id,stage:"writing",deadline:d(2)}),
+    mk({title:"Waiting on sequencing core invoice",linkType:"project",projectId:p1.id,stage:"experiments",
+        status:"Waiting",waitingOn:"Sequencing core",deadline:d(-1)}),
+    mk({title:"Harmonize cohort metadata",linkType:"project",projectId:p2.id,stage:"analyses",deadline:d(3)}),
+    mk({title:"Write specific aims page",linkType:"grant",grantId:g.id,grantStage:"writing",
+        deadline:d(5),priority:"High",pinned:true}),
+    mk({title:"Book conference travel",deadline:d(1)}),
+    mk({title:"Weekly lab meeting prep",deadline:t,recurrence:"weekly"}),
+    mk({title:"Submit expense report",deadline:d(-3),status:"Done",completedAt:d(-3)})
+  );
+  state.journal[t]={text:"Demo journal entry — annotation QC went well today.",
+    done:"QC plots",blocked:"Waiting on invoice",tomorrow:"Figure 2"};
+  state.literature.push(
+    {id:uid(),demo:true,title:"Demo paper: A spatial atlas of the human brain (fictional)",
+     authors:"Example A, Sample B",journal:"Nature",date:d(-60),doi:"",pmid:"",link:"",
+     summary:"Fictional demo entry.",status:"read",finishedDate:t,note:"Great figure design."},
+    {id:uid(),demo:true,title:"Demo paper: Resilience signatures in aging (fictional)",
+     authors:"Sample C",journal:"Cell",date:d(-30),doi:"",pmid:"",link:"",
+     summary:"",status:"want",finishedDate:"",note:""},
+    {id:uid(),demo:true,title:"Demo paper: New spatial omics method (fictional)",
+     authors:"Example D",journal:"Nature Methods",date:d(-15),doi:"",pmid:"",link:"",
+     summary:"",status:"want",finishedDate:"",note:""}
+  );
+  state.meta.demoLoaded=true; save(); render();
+}
+function clearDemo(){
+  const demoProjects=new Set(state.projects.filter(p=>p.demo).map(p=>p.id));
+  const demoGrants=new Set(state.grants.filter(g=>g.demo).map(g=>g.id));
+  state.projects=state.projects.filter(p=>!p.demo);
+  state.grants=state.grants.filter(g=>!g.demo);
+  state.tasks=state.tasks.filter(t=>!t.demo&&!demoProjects.has(t.projectId)&&!demoGrants.has(t.grantId));
+  state.literature=state.literature.filter(p=>!p.demo);
+  Object.keys(state.journal).forEach(d=>{
+    if((state.journal[d].text||"").startsWith("Demo journal entry"))delete state.journal[d];});
+  state.meta.demoLoaded=false; save(); render();
+}
+function exportBackup(){
+  state.meta.lastExport=new Date().toISOString(); save();
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`research-project-manager-backup-${todayStr()}.json`;
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  render();
+}
+function importBackup(file){
+  const reader=new FileReader();
+  reader.onload=()=>{
+    let parsed;
+    try{ parsed=JSON.parse(reader.result); }
+    catch(e){ alert("That file isn't valid JSON — import cancelled."); return; }
+    if(!parsed||typeof parsed!=="object"||!("projects" in parsed||"tasks" in parsed)){
+      alert("That doesn't look like a Research Project Manager backup — import cancelled."); return; }
+    if(!confirm("Importing will REPLACE all current data in this browser. Continue?")) return;
+    state=migrate(parsed); save(); applyTheme(); render();
+    alert("Backup imported.");
+  };
+  reader.readAsText(file);
+}
+
+/* ============================================================
+   15. Routing, event delegation, init
+   ============================================================ */
+const VIEWS=[["dashboard","Dashboard",viewDashboard],["projects","Projects",viewProjects],
+  ["grants","Grants",viewGrants],["other","Other Tasks",viewOther],
+  ["journal","Journal",viewJournal],["literature","Literature",viewLiterature],
+  ["progress","Progress",viewProgress],["settings","Settings",viewSettings]];
+let currentView="dashboard";
+function render(){
+  document.getElementById("nav").innerHTML=VIEWS.map(([id,label])=>
+    `<button data-view="${id}" class="${id===currentView?"active":""}"
+      aria-current="${id===currentView?"page":"false"}">${label}</button>`).join("");
+  document.getElementById("app").innerHTML=(VIEWS.find(v=>v[0]===currentView)||VIEWS[0])[2]();
+  bindView();
+}
+function bindView(){
+  const qa=document.getElementById("quickAdd");
+  if(qa)qa.onsubmit=e=>{e.preventDefault();const fd=new FormData(qa);
+    state.tasks.push({id:uid(),title:String(fd.get("title")).trim(),notes:"",
+      deadline:String(fd.get("deadline")||""),priority:"Normal",status:"To do",waitingOn:"",
+      link:"",recurrence:"none",pinned:false,linkType:"other",projectId:"",stage:"experiments",
+      grantId:"",grantStage:"writing",created:todayStr(),completedAt:""});
+    save();render();};
+  const dj=document.getElementById("dashJournal");
+  if(dj){let timer;dj.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>{
+    const t=todayStr();state.journal[t]=Object.assign({text:"",done:"",blocked:"",tomorrow:""},
+      state.journal[t],{text:dj.value});save();},400);});}
+  const os=document.getElementById("otherSearch"),of=document.getElementById("otherFilter");
+  if(os)os.addEventListener("input",()=>{otherSearch=os.value;
+    const pos=os.selectionStart;render();
+    const n=document.getElementById("otherSearch");n.focus();n.setSelectionRange(pos,pos);});
+  if(of)of.onchange=()=>{otherFilter=of.value;render();};
+  const jd=document.getElementById("journalDate");
+  if(jd)jd.onchange=()=>{journalDate=jd.value||todayStr();render();};
+  document.querySelectorAll("[data-jfield]").forEach(el=>{
+    let timer;el.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>{
+      state.journal[journalDate]=Object.assign({text:"",done:"",blocked:"",tomorrow:""},
+        state.journal[journalDate],{[el.dataset.jfield]:el.value});save();},400);});});
+  const js=document.getElementById("journalSearch");
+  if(js)js.addEventListener("input",()=>{journalSearch=js.value;
+    const pos=js.selectionStart;render();
+    const n=document.getElementById("journalSearch");n.focus();n.setSelectionRange(pos,pos);});
+  const lm=document.getElementById("litMonth");
+  if(lm)lm.onchange=()=>{litMonth=lm.value||todayStr().slice(0,7);render();};
+  const lf=document.getElementById("lookupForm");
+  if(lf)lf.onsubmit=async e=>{e.preventDefault();
+    const q=String(new FormData(lf).get("q")||"");
+    const msg=document.getElementById("lookupMsg");msg.textContent="Looking up…";
+    const found=await lookupPaper(q);
+    if(found){msg.textContent="Found — check the details and save.";openPaperForm(null,found);}
+    else msg.textContent="Couldn't find it (or you're offline). You can add it manually with “+ Add paper”.";};
+  document.querySelectorAll(".cond-add").forEach(f=>f.onsubmit=e=>{e.preventDefault();
+    const g=byId(state.grants,f.dataset.grant);
+    g.conditions.push({text:String(new FormData(f).get("text")).trim(),done:false});
+    save();render();});
+  const uic=document.getElementById("useImageColors");
+  if(uic)uic.onchange=()=>{state.settings.useImageColors=uic.checked;save();applyTheme();render();};
+  const ds=document.getElementById("darkSetting");
+  if(ds)ds.onchange=()=>{state.settings.dark=ds.checked;save();applyTheme();render();};
+  const tn=document.getElementById("toolName");
+  if(tn){let timer;tn.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>{
+    state.settings.toolName=tn.value;save();applyTheme();},300);});}
+}
+document.getElementById("nav").addEventListener("click",e=>{
+  const b=e.target.closest("[data-view]"); if(!b)return;
+  currentView=b.dataset.view; render();
+  document.getElementById("app").focus({preventScroll:true}); window.scrollTo(0,0);
+});
+document.getElementById("darkToggle").onclick=()=>{
+  state.settings.dark=!state.settings.dark; save(); applyTheme(); render(); };
+document.getElementById("importFile").addEventListener("change",e=>{
+  if(e.target.files[0])importBackup(e.target.files[0]); e.target.value="";});
+document.getElementById("backdropFile").addEventListener("change",e=>{
+  if(e.target.files[0])handleBackdropFile(e.target.files[0]); e.target.value="";});
+
+document.getElementById("app").addEventListener("click",e=>{
+  const b=e.target.closest("[data-action]"); if(!b)return;
+  const a=b.dataset.action, id=b.dataset.id;
+  const task=()=>byId(state.tasks,id);
+  switch(a){
+    case "toggle-task": completeTask(task(),b.checked); break;
+    case "pin-task": {const t=task();t.pinned=!t.pinned;save();render();break;}
+    case "edit-task": openTaskForm(task()); break;
+    case "delete-task": confirmDo("Delete this task?",()=>{
+      state.tasks=state.tasks.filter(t=>t.id!==id);save();render();}); break;
+    case "add-task": openTaskForm(null,{linkType:b.dataset.linktype||"other",
+      projectId:b.dataset.project||"",grantId:b.dataset.grant||"",
+      stage:b.dataset.stage||"experiments",grantStage:b.dataset.stage||"writing"}); break;
+    case "add-task-day": openTaskForm(null,{deadline:b.dataset.date}); break;
+    case "add-project": openProjectForm(null); break;
+    case "edit-project": openProjectForm(byId(state.projects,id)); break;
+    case "delete-project": confirmDo("Delete this project and its tasks?",()=>{
+      state.projects=state.projects.filter(p=>p.id!==id);
+      state.tasks=state.tasks.filter(t=>t.projectId!==id);save();render();}); break;
+    case "edit-stage": openStageForm(byId(state.projects,b.dataset.project),b.dataset.stage); break;
+    case "add-grant": openGrantForm(null); break;
+    case "edit-grant": openGrantForm(byId(state.grants,id)); break;
+    case "delete-grant": confirmDo("Delete this grant and its tasks?",()=>{
+      state.grants=state.grants.filter(g=>g.id!==id);
+      state.tasks=state.tasks.filter(t=>t.grantId!==id);save();render();}); break;
+    case "edit-grant-stage": {const g=byId(state.grants,b.dataset.grant),st=g.stages[b.dataset.stage];
+      openForm(`${g.title} · ${stageLabel(b.dataset.stage)}`,[
+        {name:"target",label:"Target date",type:"date",value:st.target},
+        {name:"notes",label:"Notes",type:"textarea",value:st.notes}],
+        out=>{Object.assign(st,out);save();render();}); break;}
+    case "toggle-condition": {const g=byId(state.grants,b.dataset.grant);
+      g.conditions[+b.dataset.index].done=b.checked;save();break;}
+    case "delete-condition": {const g=byId(state.grants,b.dataset.grant);
+      g.conditions.splice(+b.dataset.index,1);save();render();break;}
+    case "open-journal": journalDate=b.dataset.date; render(); break;
+    case "delete-journal": confirmDo(`Delete the journal entry for ${fmtDate(b.dataset.date)}?`,()=>{
+      delete state.journal[b.dataset.date];save();render();}); break;
+    case "add-paper": openPaperForm(null); break;
+    case "edit-paper": openPaperForm(byId(state.literature,id)); break;
+    case "delete-paper": confirmDo("Delete this paper?",()=>{
+      state.literature=state.literature.filter(p=>p.id!==id);save();render();}); break;
+    case "mark-read": {const p=byId(state.literature,id);
+      openForm("Mark as read",[
+        {name:"finishedDate",label:"Finished reading",type:"date",value:todayStr()},
+        {name:"note",label:"Note",type:"textarea",value:p.note||""}],
+        out=>{p.status="read";p.finishedDate=out.finishedDate||todayStr();p.note=out.note;
+          save();render();}); break;}
+    case "draw-suggestions": {const want=state.literature.filter(p=>p.status==="want");
+      const shuffled=[...want].sort(()=>Math.random()-0.5).slice(0,5);
+      state.suggestions={month:todayStr().slice(0,7),ids:shuffled.map(p=>p.id)};
+      save();render();break;}
+    case "pick-palette": state.settings.paletteId=id;state.settings.useImageColors=false;
+      save();applyTheme();render();break;
+    case "upload-backdrop": document.getElementById("backdropFile").click(); break;
+    case "remove-backdrop": confirmDo("Remove the backdrop image?",()=>{
+      state.settings.backdrop="";state.settings.useImageColors=false;save();applyTheme();render();});break;
+    case "export": exportBackup(); break;
+    case "import": document.getElementById("importFile").click(); break;
+    case "load-demo": if(state.meta.demoLoaded)alert("Demo data is already loaded.");
+      else loadDemo(); break;
+    case "clear-demo": confirmDo("Remove all demo data? Your own entries stay.",clearDemo); break;
+    case "clear-all": confirmDo("Delete ALL data in this browser? Export a backup first if unsure.",()=>{
+      const settings=state.settings; state=blankState(); state.settings=settings;
+      save();applyTheme();render();}); break;
+  }
+});
+applyTheme();
+render();
+</script>
+</body>
+</html>
