@@ -51,7 +51,7 @@ header{position:sticky;top:0;z-index:20;backdrop-filter:blur(10px);
 .brand{font-family:Georgia,serif;font-size:1.15rem;font-weight:700;margin-right:auto;color:var(--heading)}
 .brand small{display:block;font-family:inherit;font-size:.72rem;color:var(--muted);font-weight:400}
 nav{display:flex;flex-wrap:wrap;gap:.35rem}
-nav button{border-color:transparent;background:transparent}
+nav button{border-color:transparent;background:transparent;padding:.38rem .58rem}
 nav button.active{background:var(--accent);color:var(--on-accent)}
 main{max-width:1180px;margin:0 auto;padding:1rem}
 .card{background:var(--surface);border:1px solid var(--border);border-top:5px solid var(--accent);border-radius:var(--radius);
@@ -207,6 +207,8 @@ function migrate(raw){
   s.journal = (s.journal && typeof s.journal==="object")?s.journal:{};
   s.suggestions = s.suggestions||{month:"",ids:[]};
   s.settings = Object.assign(blankState().settings, s.settings||{});
+  s.projects.forEach(p=>{ p.completedDate=p.completedDate||""; p.completionNote=p.completionNote||"";
+    p.preArchiveStatus=p.preArchiveStatus||""; p.archivedOpenTaskCount=p.archivedOpenTaskCount||0; });
   s.meta = Object.assign(blankState().meta, s.meta||{});
   s.projects.forEach(p=>{ p.stages=Object.assign(emptyStages(PROJECT_STAGES),p.stages||{}); });
   s.grants.forEach(g=>{ g.stages=Object.assign(emptyStages(GRANT_STAGES),g.stages||{});
@@ -224,6 +226,10 @@ const byId = (arr,id)=>arr.find(x=>x.id===id);
 const projectName = id => (byId(state.projects,id)||{}).title||"";
 const grantName = id => (byId(state.grants,id)||{}).title||"";
 const stageLabel = k => (PROJECT_STAGES.concat(GRANT_STAGES).find(([x])=>x===k)||[])[1]||k;
+const isArchived = p => p && p.status==="Archived";
+const activeProjects = () => state.projects.filter(p=>!isArchived(p));
+const archivedProjects = () => state.projects.filter(isArchived);
+const visibleTasks = () => state.tasks.filter(t=>t.linkType!=="project" || !isArchived(byId(state.projects,t.projectId)));
 
 /* ============================================================
    3. Color helpers & theming (palette / image-derived / dark)
@@ -397,7 +403,7 @@ function openTaskForm(existing,preset={}){
     {name:"linkType",label:"Belongs to",type:"select",value:t.linkType,
       options:[["other","Other task"],["project","Project"],["grant","Grant"]]},
     {name:"projectId",label:"Project (if project task)",type:"select",value:t.projectId,
-      options:[["","—"]].concat(state.projects.map(p=>[p.id,p.title]))},
+      options:[["","—"]].concat(activeProjects().map(p=>[p.id,p.title]))},
     {name:"stage",label:"Project stage",type:"select",value:t.stage,options:PROJECT_STAGES},
     {name:"grantId",label:"Grant (if grant task)",type:"select",value:t.grantId,
       options:[["","—"]].concat(state.grants.map(g=>[g.id,g.title]))},
@@ -440,7 +446,7 @@ function completeTask(t,done){
    ============================================================ */
 function upcomingItems(){
   const today=todayStr(), limit=addDays(today,30), items=[];
-  state.tasks.filter(t=>t.status!=="Done"&&t.deadline>=today&&t.deadline<=limit)
+  visibleTasks().filter(t=>t.status!=="Done"&&t.deadline>=today&&t.deadline<=limit)
     .forEach(t=>items.push({date:t.deadline,label:t.title,kind:"Task"}));
   state.grants.forEach(g=>{
     if(g.externalDeadline>=today&&g.externalDeadline<=limit)
@@ -448,7 +454,7 @@ function upcomingItems(){
     if(g.internalDeadline>=today&&g.internalDeadline<=limit)
       items.push({date:g.internalDeadline,label:g.title+" — internal deadline",kind:"Grant"});
   });
-  state.projects.forEach(p=>PROJECT_STAGES.forEach(([k,label])=>{
+  activeProjects().forEach(p=>PROJECT_STAGES.forEach(([k,label])=>{
     const st=p.stages[k];
     if(st&&st.status!=="Not relevant"&&st.target>=today&&st.target<=limit)
       items.push({date:st.target,label:`${p.title} · ${label} target`,kind:"Stage"});
@@ -474,22 +480,22 @@ function backupBanner(){
 }
 function viewDashboard(){
   const today=todayStr();
-  const open=state.tasks.filter(t=>t.status!=="Done");
+  const open=visibleTasks().filter(t=>t.status!=="Done");
   const dueToday=sortTasks(open.filter(t=>t.deadline===today));
   const overdue=sortTasks(open.filter(t=>t.deadline&&t.deadline<today));
   const pinned=sortTasks(open.filter(t=>t.pinned));
   const week=[...Array(7)].map((_,i)=>addDays(today,i));
   const upcoming=upcomingItems();
   const rs=readingStats(), diff=rs.thisMonth-rs.lastMonth;
-  const doneCount=state.tasks.filter(t=>t.status==="Done").length;
+  const doneCount=visibleTasks().filter(t=>t.status==="Done").length;
   const j=state.journal[today]||{};
   const dayHtml=d=>{
-    const tasks=sortTasks(state.tasks.filter(t=>t.deadline===d));
+    const tasks=sortTasks(visibleTasks().filter(t=>t.deadline===d));
     const marks=[];
     state.grants.forEach(g=>{
       if(g.externalDeadline===d)marks.push(`<div class="small mark" title="${esc(g.title)}">🎓 ${esc(g.title)} deadline</div>`);
       if(g.internalDeadline===d)marks.push(`<div class="small mark" title="${esc(g.title)}">🎓 ${esc(g.title)} internal</div>`);});
-    state.projects.forEach(p=>PROJECT_STAGES.forEach(([k,label])=>{
+    activeProjects().forEach(p=>PROJECT_STAGES.forEach(([k,label])=>{
       const st=p.stages[k];
       if(st&&st.status!=="Not relevant"&&st.target===d)
         marks.push(`<div class="small mark" title="${esc(p.title)} · ${label}">◆ ${esc(p.title)} · ${label}</div>`);}));
@@ -502,7 +508,7 @@ function viewDashboard(){
   };
   return `<h1>${new Date().toLocaleDateString(LOCALE,{weekday:"long",month:"long",day:"numeric",year:"numeric"})}</h1>
   ${backupBanner()}
-  ${!state.projects.length&&!state.tasks.length?`<div class="card"><h2>Welcome 👋</h2>
+  ${!activeProjects().length&&!visibleTasks().length?`<div class="card"><h2>Welcome 👋</h2>
     <p>This is your private research project manager. Everything is stored only in this browser.</p>
     <div class="row"><button class="primary" data-action="load-demo">Load demo data</button>
     <button data-action="add-project">Create my first project</button>
@@ -530,11 +536,11 @@ function viewDashboard(){
   </div>
   <div class="grid cols3">
     <section class="card"><h2>Panels</h2>
-      <p>📁 ${state.projects.length} projects · 🎓 ${state.grants.length} grants<br>
-      ✓ ${doneCount}/${state.tasks.length} tasks done · 📖 ${state.literature.filter(p=>p.status==="want").length} papers queued</p>
-      <div class="bar" aria-label="Task completion"><i style="width:${state.tasks.length?Math.round(doneCount/state.tasks.length*100):0}%"></i></div></section>
+      <p>📁 ${activeProjects().length} projects · 🎓 ${state.grants.length} grants<br>
+      ✓ ${doneCount}/${visibleTasks().length} tasks done · 📖 ${state.literature.filter(p=>p.status==="want").length} papers queued</p>
+      <div class="bar" aria-label="Task completion"><i style="width:${visibleTasks().length?Math.round(doneCount/visibleTasks().length*100):0}%"></i></div></section>
     <section class="card"><h2>Progress glance</h2>
-      ${state.projects.length?state.projects.map(p=>{
+      ${activeProjects().length?activeProjects().map(p=>{
         const rel=PROJECT_STAGES.filter(([k])=>p.stages[k].status!=="Not relevant");
         const done=rel.filter(([k])=>p.stages[k].status==="Done").length;
         const active=rel.filter(([k])=>p.stages[k].status==="Active").map(([,l])=>l);
@@ -554,10 +560,10 @@ function viewDashboard(){
    7. Projects view
    ============================================================ */
 function stageMatrix(){
-  if(!state.projects.length) return "";
+  if(!activeProjects().length) return "";
   return `<section class="card"><h2>Stage matrix</h2><div style="overflow:auto">
   <table class="matrix"><thead><tr><th>Project</th>${PROJECT_STAGES.map(([,l])=>`<th>${l}</th>`).join("")}</tr></thead>
-  <tbody>${state.projects.map(p=>`<tr><td><strong>${esc(p.title)}</strong></td>
+  <tbody>${activeProjects().map(p=>`<tr><td><strong>${esc(p.title)}</strong></td>
     ${PROJECT_STAGES.map(([k])=>{const st=p.stages[k];
       const icon={"Done":"✓","Active":"●","Not relevant":"—","Not started":"○"}[st.status]||"○";
       return `<td class="${st.status==="Not relevant"?"nr":""}">${icon} ${esc(st.status)}
@@ -565,11 +571,12 @@ function stageMatrix(){
     </tr>`).join("")}</tbody></table></div></section>`;
 }
 function viewProjects(){
-  const cards=state.projects.map(p=>{
+  const cards=activeProjects().map(p=>{
     const pinned=state.tasks.filter(t=>t.pinned&&t.linkType==="project"&&t.projectId===p.id&&t.status!=="Done");
     return `<section class="card"><div class="row"><h2 class="grow">${esc(p.title)}</h2>
       <span class="chip">${esc(p.status||"Active")}</span>
       <button class="small" data-action="edit-project" data-id="${p.id}">Edit</button>
+      <button class="small" data-action="archive-project" data-id="${p.id}">Archive</button>
       <button class="small danger" data-action="delete-project" data-id="${p.id}">Delete</button></div>
       ${p.about?`<p>${esc(p.about)}</p>`:""}
       <p class="small muted">${[p.funding&&"Funding: "+p.funding,p.journal&&"Journal: "+p.journal,
@@ -601,7 +608,7 @@ function openProjectForm(existing){
     {name:"collaborators",label:"Collaborators",value:p.collaborators},
     {name:"tags",label:"Theme tags (comma-separated)",value:p.tags,placeholder:"multiomics, resilience"},
     {name:"status",label:"Project status",type:"select",value:p.status,
-      options:["Active","Paused","Completed","Archived"].map(x=>[x,x])}
+      options:["Active","Paused","Completed"].map(x=>[x,x])}
   ],out=>{ if(!out.title){alert("Title is required.");return false;}
     if(existing)Object.assign(existing,out);
     else state.projects.push(Object.assign({id:uid(),stages:emptyStages(PROJECT_STAGES)},out));
@@ -823,17 +830,17 @@ async function lookupPaper(q){
    ============================================================ */
 function viewProgress(){
   const today=todayStr(), weekAgo=addDays(today,-7);
-  const done=state.tasks.filter(t=>t.status==="Done");
+  const done=visibleTasks().filter(t=>t.status==="Done");
   const doneWeek=done.filter(t=>t.completedAt>=weekAgo);
-  const overdue=state.tasks.filter(t=>t.status!=="Done"&&t.deadline&&t.deadline<today);
-  const atRisk=state.tasks.filter(t=>["Waiting","Blocked"].includes(t.status));
+  const overdue=visibleTasks().filter(t=>t.status!=="Done"&&t.deadline&&t.deadline<today);
+  const atRisk=visibleTasks().filter(t=>["Waiting","Blocked"].includes(t.status));
   const workload=PROJECT_STAGES.map(([k,label])=>({label,
-    n:state.tasks.filter(t=>t.linkType==="project"&&t.stage===k&&t.status!=="Done").length}));
+    n:visibleTasks().filter(t=>t.linkType==="project"&&t.stage===k&&t.status!=="Done").length}));
   const maxW=Math.max(1,...workload.map(w=>w.n));
   return `<h1>Progress</h1>
   <div class="grid cols3">
-    <section class="card"><h2>Tasks</h2><p><strong>${done.length}/${state.tasks.length}</strong> done</p>
-      <div class="bar"><i style="width:${state.tasks.length?Math.round(done.length/state.tasks.length*100):0}%"></i></div>
+    <section class="card"><h2>Tasks</h2><p><strong>${done.length}/${visibleTasks().length}</strong> done</p>
+      <div class="bar"><i style="width:${visibleTasks().length?Math.round(done.length/visibleTasks().length*100):0}%"></i></div>
       <p class="small muted">${doneWeek.length} completed in the last 7 days</p></section>
     <section class="card"><h2>Overdue (${overdue.length})</h2>${taskList(sortTasks(overdue))}</section>
     <section class="card"><h2>Waiting / blocked (${atRisk.length})</h2>${taskList(sortTasks(atRisk))}</section>
@@ -848,7 +855,7 @@ function viewProgress(){
         <div class="bar"><i style="width:${Math.round(w.n/maxW*100)}%"></i></div>`).join("")}</section>
   </div>
   <section class="card"><h2>Per-project completion</h2>
-    ${state.projects.length?state.projects.map(p=>{
+    ${activeProjects().length?activeProjects().map(p=>{
       const rel=PROJECT_STAGES.filter(([k])=>p.stages[k].status!=="Not relevant");
       const d=rel.filter(([k])=>p.stages[k].status==="Done").length;
       const tasks=state.tasks.filter(t=>t.linkType==="project"&&t.projectId===p.id);
@@ -857,6 +864,87 @@ function viewProgress(){
         tasks ${td}/${tasks.length}</p>
         <div class="bar"><i style="width:${rel.length?Math.round(d/rel.length*100):0}%"></i></div>`;}).join("")
       :'<p class="empty">No projects yet.</p>'}</section>`;
+}
+
+
+/* ============================================================
+   12b. Archive — completed projects with their full history
+   ============================================================ */
+let archiveSearch="", archiveSort="newest";
+function openArchiveForm(project){
+  const openCount=state.tasks.filter(t=>t.linkType==="project"&&t.projectId===project.id&&t.status!=="Done").length;
+  openForm(`Archive “${project.title}”`,[
+    {name:"completedDate",label:"Completed date",type:"date",value:project.completedDate||todayStr()},
+    {name:"completionNote",label:"Completion note / outcome (optional)",type:"textarea",value:project.completionNote||"",
+     placeholder:"e.g. Published in …, DOI …; data released at …"}
+  ],out=>{
+    if(!isArchived(project)){ project.preArchiveStatus=project.status||"Active";
+      project.archivedOpenTaskCount=openCount; }
+    project.status="Archived"; project.completedDate=out.completedDate||todayStr();
+    project.completionNote=out.completionNote; save(); currentView="archive"; render();
+  });
+  if(openCount&&!isArchived(project)){
+    const form=document.getElementById("modalForm");
+    const note=document.createElement("p"); note.className="small muted";
+    note.textContent=`${openCount} task${openCount===1?" is":"s are"} still open — they'll be kept in the archive history, not deleted.`;
+    form.insertBefore(note,form.querySelector(".actions"));
+  }
+}
+function viewArchive(){
+  const q=archiveSearch.trim().toLowerCase();
+  let list=archivedProjects().filter(p=>{
+    if(!q)return true;
+    const taskText=state.tasks.filter(t=>t.linkType==="project"&&t.projectId===p.id)
+      .map(t=>t.title+" "+(t.notes||"")).join(" ");
+    return [p.title,p.about,p.funding,p.journal,p.collaborators,p.tags,p.completionNote,taskText]
+      .join(" ").toLowerCase().includes(q);
+  });
+  list=[...list].sort((a,b)=>archiveSort==="oldest"
+    ? String(a.completedDate||"").localeCompare(String(b.completedDate||""))
+    : String(b.completedDate||"").localeCompare(String(a.completedDate||"")));
+  const cards=list.map(p=>{
+    const tasks=sortTasks(state.tasks.filter(t=>t.linkType==="project"&&t.projectId===p.id));
+    const doneStages=PROJECT_STAGES.filter(([k])=>p.stages[k].status==="Done").map(([,l])=>l);
+    return `<section class="card"><div class="row"><h2 class="grow">${esc(p.title)}</h2>
+      <span class="chip a4">Completed ${p.completedDate?fmtDate(p.completedDate):"—"}</span>
+      <button class="small" data-action="edit-archive" data-id="${p.id}">Edit archive details</button>
+      <button class="small" data-action="unarchive-project" data-id="${p.id}">Unarchive</button>
+      <button class="small danger" data-action="delete-project" data-id="${p.id}">Delete</button></div>
+      ${p.completionNote?`<p>🏁 ${esc(p.completionNote)}</p>`:""}
+      <p class="small muted">${[p.funding&&"Funding: "+p.funding,p.journal&&"Journal: "+p.journal,
+        p.collaborators&&"With: "+p.collaborators].filter(Boolean).map(esc).join(" · ")}
+        ${(p.tags||"").split(",").filter(x=>x.trim()).map(x=>`<span class="chip a5">${esc(x.trim())}</span>`).join(" ")}</p>
+      <p class="small">${doneStages.length?`✓ Done stages: ${esc(doneStages.join(", "))}`:"No stages marked Done."}
+      · ${tasks.filter(t=>t.status==="Done").length}/${tasks.length} tasks done
+      ${p.archivedOpenTaskCount?` · <span class="chip a2">${p.archivedOpenTaskCount} open at archive time</span>`:""}</p>
+      <details><summary>Full history — stages & tasks</summary>
+      ${p.about?`<p>${esc(p.about)}</p>`:""}
+      ${PROJECT_STAGES.map(([k,label])=>{const st=p.stages[k];
+        const stTasks=tasks.filter(t=>t.stage===k);
+        return `<div class="stage ${st.status==="Not relevant"?"nr":""}">
+        <div class="row"><strong class="grow">${label}</strong>
+        <span class="chip ${st.status==="Done"?"a4":""}">${esc(st.status)}</span>
+        ${st.target?`<span class="small muted">target ${fmtDate(st.target)}</span>`:""}</div>
+        ${st.notes?`<p class="small">${esc(st.notes)}</p>`:""}
+        ${stTasks.length?stTasks.map(t=>`<div class="task ${t.status==="Done"?"done":""}"><div class="body">
+          <span class="title">${esc(t.title)}</span>
+          <div class="small muted">${esc(t.status)}${t.deadline?" · due "+fmtDate(t.deadline):""}
+          ${t.completedAt?" · completed "+fmtDate(t.completedAt):""}</div>
+          ${t.notes?`<div class="small">${esc(t.notes)}</div>`:""}</div></div>`).join(""):""}
+        </div>`;}).join("")}
+      </details></section>`;
+  }).join("");
+  return `<h1>Archive</h1>
+  <section class="card"><div class="row">
+    <input id="archiveSearch" class="grow" placeholder="Search archived projects, outcomes, or task names…"
+      value="${esc(archiveSearch)}" aria-label="Search archive">
+    <select id="archiveSort" style="width:auto" aria-label="Sort archive">
+      <option value="newest" ${archiveSort==="newest"?"selected":""}>Newest completed first</option>
+      <option value="oldest" ${archiveSort==="oldest"?"selected":""}>Oldest completed first</option>
+    </select></div>
+    <p class="small muted">Completed projects live here with all their stages, notes, and tasks.
+    They no longer appear on the Dashboard, Projects, or Progress.</p></section>
+  ${cards||'<div class="card"><p class="empty">No archived projects yet. Use the Archive button on a project card when it is completed.</p></div>'}`;
 }
 
 /* ============================================================
@@ -951,6 +1039,20 @@ function loadDemo(){
     tags:"snRNA-seq, reanalysis",status:"Active",stages:emptyStages(PROJECT_STAGES)};
   p2.stages.experiments={status:"Not relevant",target:"",notes:"Public data only."};
   p2.stages.analyses={status:"Active",target:d(7),notes:"Harmonizing cohorts."};
+  const p3={id:uid(),title:"Demo: Completed microglia atlas pilot",demo:true,
+    about:"Fictional completed project, shown in the Archive.",funding:"Demo Pilot Award",
+    journal:"Demo Journal of Neuroscience",collaborators:"C. Example",
+    tags:"microglia, atlas",status:"Archived",completedDate:d(-45),
+    completionNote:"Published (fictional DOI 10.0000/demo.2026); counts and code released.",
+    preArchiveStatus:"Completed",archivedOpenTaskCount:1,stages:emptyStages(PROJECT_STAGES)};
+  p3.stages.experiments={status:"Done",target:d(-180),notes:"Pilot sections collected."};
+  p3.stages.analyses={status:"Done",target:d(-120),notes:"Atlas clustering finalized."};
+  p3.stages.writing={status:"Done",target:d(-70),notes:"Manuscript accepted."};
+  p3.stages.internal_revision={status:"Done",target:d(-60),notes:"Lab feedback incorporated."};
+  p3.stages.submission={status:"Done",target:d(-55),notes:"Submitted and accepted."};
+  p3.stages.rebuttal={status:"Not relevant",target:"",notes:"Accepted without major revision."};
+  p3.stages.published={status:"Done",target:d(-45),notes:"Published online."};
+  p3.stages.data_release={status:"Done",target:d(-40),notes:"Counts + code deposited."};
   const g={id:uid(),title:"Demo Early-Career Fellowship",demo:true,funder:"Example Foundation",
     amount:"$60,000 / 1 year",status:"Writing",externalDeadline:d(25),internalDeadline:d(18),
     link:"",notes:"Fictional grant for demonstration.",
@@ -962,7 +1064,7 @@ function loadDemo(){
   const mk=(o)=>Object.assign({id:uid(),notes:"",deadline:"",priority:"Normal",status:"To do",
     waitingOn:"",link:"",recurrence:"none",pinned:false,linkType:"other",projectId:"",stage:"experiments",
     grantId:"",grantStage:"writing",created:t,completedAt:"",demo:true},o);
-  state.projects.push(p1,p2); state.grants.push(g);
+  state.projects.push(p1,p2,p3); state.grants.push(g);
   state.tasks.push(
     mk({title:"Finish cell-type annotation QC",linkType:"project",projectId:p1.id,stage:"analyses",
         deadline:t,priority:"High",pinned:true,status:"In progress"}),
@@ -974,7 +1076,13 @@ function loadDemo(){
         deadline:d(5),priority:"High",pinned:true}),
     mk({title:"Book conference travel",deadline:d(1)}),
     mk({title:"Weekly lab meeting prep",deadline:t,recurrence:"weekly"}),
-    mk({title:"Submit expense report",deadline:d(-3),status:"Done",completedAt:d(-3)})
+    mk({title:"Submit expense report",deadline:d(-3),status:"Done",completedAt:d(-3)}),
+    mk({title:"Finalize microglia cluster markers",linkType:"project",projectId:p3.id,stage:"analyses",
+        deadline:d(-125),status:"Done",completedAt:d(-124)}),
+    mk({title:"Deposit pilot counts and code",linkType:"project",projectId:p3.id,stage:"data_release",
+        deadline:d(-40),status:"Done",completedAt:d(-40)}),
+    mk({title:"Optional follow-up: larger validation cohort",linkType:"project",projectId:p3.id,stage:"experiments",
+        deadline:d(-30),status:"To do"})
   );
   state.journal[t]={text:"Demo journal entry — annotation QC went well today.",
     done:"QC plots",blocked:"Waiting on invoice",tomorrow:"Figure 2"};
@@ -1032,7 +1140,7 @@ function importBackup(file){
 const VIEWS=[["dashboard","Dashboard",viewDashboard],["projects","Projects",viewProjects],
   ["grants","Grants",viewGrants],["other","Other Tasks",viewOther],
   ["journal","Journal",viewJournal],["literature","Literature",viewLiterature],
-  ["progress","Progress",viewProgress],["settings","Settings",viewSettings]];
+  ["progress","Progress",viewProgress],["archive","Archive",viewArchive],["settings","Settings",viewSettings]];
 let currentView="dashboard";
 function render(){
   document.getElementById("nav").innerHTML=VIEWS.map(([id,label])=>
@@ -1081,6 +1189,11 @@ function bindView(){
     const g=byId(state.grants,f.dataset.grant);
     g.conditions.push({text:String(new FormData(f).get("text")).trim(),done:false});
     save();render();});
+  const as=document.getElementById("archiveSearch");
+  if(as)as.addEventListener("input",()=>{archiveSearch=as.value;const pos=as.selectionStart;render();
+    const n=document.getElementById("archiveSearch");n.focus();n.setSelectionRange(pos,pos);});
+  const asort=document.getElementById("archiveSort");
+  if(asort)asort.onchange=()=>{archiveSort=asort.value;render();};
   const uic=document.getElementById("useImageColors");
   if(uic)uic.onchange=()=>{state.settings.useImageColors=uic.checked;save();applyTheme();render();};
   const ds=document.getElementById("darkSetting");
@@ -1120,6 +1233,11 @@ document.getElementById("app").addEventListener("click",e=>{
     case "delete-project": confirmDo("Delete this project and its tasks?",()=>{
       state.projects=state.projects.filter(p=>p.id!==id);
       state.tasks=state.tasks.filter(t=>t.projectId!==id);save();render();}); break;
+    case "archive-project": openArchiveForm(byId(state.projects,id)); break;
+    case "edit-archive": openArchiveForm(byId(state.projects,id)); break;
+    case "unarchive-project": {const p=byId(state.projects,id);
+      p.status=p.preArchiveStatus&&p.preArchiveStatus!=="Archived"?p.preArchiveStatus:"Active";
+      save();currentView="projects";render();break;}
     case "edit-stage": openStageForm(byId(state.projects,b.dataset.project),b.dataset.stage); break;
     case "add-grant": openGrantForm(null); break;
     case "edit-grant": openGrantForm(byId(state.grants,id)); break;

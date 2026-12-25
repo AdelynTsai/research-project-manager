@@ -20,7 +20,7 @@ ready to start your own.
 
 All screenshots below use the built-in fictional demo data.
 
-![Animated tour: Dashboard, Projects, Progress, and color palettes](assets/demo-tour.gif)
+![Animated tour of all tabs: Dashboard, Projects, Grants, Other Tasks, Journal, Literature, Progress, Archive, and Settings](assets/demo-tour.gif)
 
 | Projects & stage matrix | Make it yours: palettes & backdrop |
 |---|---|
@@ -54,6 +54,11 @@ All screenshots below use the built-in fictional demo data.
   message when offline).
 - **Progress** — stage matrix, completion bars, grants pipeline, overdue and
   waiting/blocked items, completed-this-week, workload by stage.
+- **Archive** — move a completed project here with its completed date and an
+  optional outcome note (e.g. publication DOI, data release). Everything
+  recorded under it — stages, notes, targets, and tasks — travels with it as
+  searchable history, while it leaves the Dashboard, Projects, and Progress.
+  Unarchive restores it exactly as it was.
 - **Make it yours** — upload your own image as the page backdrop (stored only in
   your browser, compressed, with a frosted veil for readability) and optionally
   auto-match the color palette to it; or pick from 22 original preset palettes
