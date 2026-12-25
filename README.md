@@ -86,6 +86,11 @@ push the file, then in the repo go to **Settings → Pages** and publish from
 the `main` branch (root folder). Each visitor's data stays in their own
 browser — hosting the page does not give the host access to anyone's data.
 
+## License
+
+[MIT](LICENSE) © 2026 Adelyn Tsai. Use it, copy it, modify it, share it —
+just keep the copyright notice. Provided "as is", without warranty.
+
 ## Credits
 
 Preset color palettes are credited to [WonderNote (wondernote.org)](https://wondernote.org/color-palettes-for-web-digital-blog-graphic-design-with-hexadecimal-codes/).
