@@ -4,7 +4,7 @@ A private, local-first dashboard for managing research projects, grants, tasks,
 a daily journal, and literature reading — in **one self-contained HTML file**.
 No account, no server, no tracking. Your data never leaves your browser.
 
-![Dashboard with fictional demo data](assets/dashboard.png)
+![Dashboard with fictional demo data](assets/dashboard.png?v=3)
 
 ## Try it
 
@@ -20,11 +20,11 @@ ready to start your own.
 
 All screenshots below use the built-in fictional demo data.
 
-![Animated tour of all tabs: Dashboard, Projects, Grants, Other Tasks, Journal, Literature, Progress, Archive, and Settings](assets/demo-tour.gif)
+![Animated tour of all tabs: Dashboard, Projects, Grants, Other Tasks, Journal, Literature, Progress, Archive, and Settings](assets/demo-tour.gif?v=3)
 
 | Projects & stage matrix | Make it yours: palettes & backdrop |
 |---|---|
-| ![Projects view with the eight-stage matrix](assets/projects.png) | ![Settings with preset color palettes](assets/settings-palettes.png) |
+| ![Projects view with the eight-stage matrix](assets/projects.png?v=3) | ![Settings with preset color palettes](assets/settings-palettes.png?v=3) |
 
 ## Features
 
@@ -73,8 +73,10 @@ browser's `localStorage` on this device only and are not uploaded by the app.
 The only network requests the app itself makes are the optional DOI/PMID/title
 lookups to Crossref (`api.crossref.org`) and Europe PMC (`www.ebi.ac.uk`) —
 and only when you click **Look up**; that lookup query is sent to the selected
-service. If you open the hosted GitHub Pages version, GitHub may also process
-ordinary web-server logs for the page visit.
+service. The Literature tab shows this privacy note beside the lookup box and
+reminds you to add unpublished or sensitive titles manually instead. If you
+open the hosted GitHub Pages version, GitHub may also process ordinary
+web-server logs for the page visit.
 
 Because data is local:
 
