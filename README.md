@@ -4,7 +4,7 @@ A private, local-first dashboard for managing research projects, grants, tasks,
 a daily journal, and literature reading — in **one self-contained HTML file**.
 No account, no server, no tracking. Your data never leaves your browser.
 
-![Dashboard with fictional demo data](assets/dashboard.png?v=3)
+![Dashboard with fictional demo data](assets/dashboard.png?v=4)
 
 ## Try it
 
@@ -20,13 +20,17 @@ ready to start your own.
 
 All screenshots below use the built-in fictional demo data.
 
-![Animated tour of all tabs: Dashboard, Projects, Grants, Other Tasks, Journal, Literature, Progress, Archive, and Settings](assets/demo-tour.gif?v=3)
+![Animated tour of all tabs: Dashboard, Projects, Grants, Other Tasks, Journal, Literature, Progress, Archive, and Settings](assets/demo-tour.gif?v=4)
 
 | Projects & stage matrix | Make it yours: palettes & backdrop |
 |---|---|
-| ![Projects view with the eight-stage matrix](assets/projects.png?v=3) | ![Settings with preset color palettes](assets/settings-palettes.png?v=3) |
+| ![Projects view with the eight-stage matrix](assets/projects.png?v=4) | ![Settings with preset color palettes](assets/settings-palettes.png?v=4) |
 
 ## Features
+
+- **Navigation** — switching tabs always starts at the top of the new tab;
+  stage-matrix project titles and Literature summary cards are jump links
+  straight to that project or section.
 
 - **Dashboard** — Today, a 7-day week calendar (tasks on their due day, grant
   deadlines and stage targets marked, per-day add), Overdue, upcoming deadlines

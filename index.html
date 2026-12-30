@@ -94,6 +94,14 @@ td.nr, .stage.nr{opacity:.55;border-style:dashed !important}
 .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent3))}
 .stage{border:1px solid var(--border);border-left:5px solid var(--accent2);border-radius:12px;padding:.7rem;margin:.6rem 0;background:color-mix(in srgb,var(--accent2) 9%,var(--surface-solid))}
 details>summary{cursor:pointer;font-weight:600}
+.jump-link{border:none;background:none;padding:0;text-align:left;font:inherit;color:var(--accent);font-weight:700;cursor:pointer}
+.jump-link:hover{text-decoration:underline}
+.jump-target{scroll-margin-top:7.5rem}
+.jump-highlight{outline:3px solid var(--accent);outline-offset:3px}
+.lit-jumps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin-bottom:1rem}
+.lit-jump{padding:.8rem;text-align:left;border-radius:14px}
+.lit-jump strong{display:block;font-size:1.25rem}
+@media(max-width:640px){.lit-jumps{grid-template-columns:1fr}}
 .pipeline{display:grid;gap:.6rem}
 @media(min-width:860px){.pipeline{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .pipe-col{background:color-mix(in srgb,var(--accent4) 12%,var(--surface));border:1px solid var(--border);border-top:4px solid var(--accent4);border-radius:12px;padding:.6rem}
@@ -539,7 +547,7 @@ function viewDashboard(){
       <p>📁 ${activeProjects().length} projects · 🎓 ${state.grants.length} grants<br>
       ✓ ${doneCount}/${visibleTasks().length} tasks done · 📖 ${state.literature.filter(p=>p.status==="want").length} papers queued</p>
       <div class="bar" aria-label="Task completion"><i style="width:${visibleTasks().length?Math.round(doneCount/visibleTasks().length*100):0}%"></i></div></section>
-    <section class="card"><h2>Progress glance</h2>
+    <section class="card"><div class="row"><h2 class="grow">Progress glance</h2><button class="small" data-action="goto-view" data-view="progress">Full progress</button></div>
       ${activeProjects().length?activeProjects().map(p=>{
         const rel=PROJECT_STAGES.filter(([k])=>p.stages[k].status!=="Not relevant");
         const done=rel.filter(([k])=>p.stages[k].status==="Done").length;
@@ -547,7 +555,7 @@ function viewDashboard(){
         return `<p class="small"><strong>${esc(p.title)}</strong> — ${done}/${rel.length} stages done
           ${active.length?`<br><span class="chip a3">Active: ${esc(active.join(", "))}</span>`:""}</p>`;}).join("")
         :'<p class="empty">No projects yet.</p>'}</section>
-    <section class="card"><h2>Reading</h2>
+    <section class="card"><div class="row"><h2 class="grow">Reading</h2><button class="small" data-action="goto-view" data-view="literature">Open literature</button></div>
       <p><strong>${rs.thisMonth}</strong> read this month
       <span class="muted">(${diff>=0?"+":""}${diff} vs last month's ${rs.lastMonth})</span></p>
       ${rs.recent.length?rs.recent.map(p=>`<div class="small">📄 ${esc(p.title)}
@@ -563,7 +571,7 @@ function stageMatrix(){
   if(!activeProjects().length) return "";
   return `<section class="card"><h2>Stage matrix</h2><div style="overflow:auto">
   <table class="matrix"><thead><tr><th>Project</th>${PROJECT_STAGES.map(([,l])=>`<th>${l}</th>`).join("")}</tr></thead>
-  <tbody>${activeProjects().map(p=>`<tr><td><strong>${esc(p.title)}</strong></td>
+  <tbody>${activeProjects().map(p=>`<tr><td><button class="jump-link" data-action="jump-project" data-id="${p.id}">${esc(p.title)}</button></td>
     ${PROJECT_STAGES.map(([k])=>{const st=p.stages[k];
       const icon={"Done":"✓","Active":"●","Not relevant":"—","Not started":"○"}[st.status]||"○";
       return `<td class="${st.status==="Not relevant"?"nr":""}">${icon} ${esc(st.status)}
@@ -573,7 +581,7 @@ function stageMatrix(){
 function viewProjects(){
   const cards=activeProjects().map(p=>{
     const pinned=state.tasks.filter(t=>t.pinned&&t.linkType==="project"&&t.projectId===p.id&&t.status!=="Done");
-    return `<section class="card"><div class="row"><h2 class="grow">${esc(p.title)}</h2>
+    return `<section class="card jump-target" id="project-${p.id}"><div class="row"><h2 class="grow">${esc(p.title)}</h2>
       <span class="chip">${esc(p.status||"Active")}</span>
       <button class="small" data-action="edit-project" data-id="${p.id}">Edit</button>
       <button class="small" data-action="archive-project" data-id="${p.id}">Archive</button>
@@ -756,6 +764,11 @@ function viewLiterature(){
     ? state.suggestions.ids.map(id=>byId(state.literature,id)).filter(p=>p&&p.status==="want") : [];
   return `<div class="row"><h1 class="grow">Literature</h1>
     <button class="primary" data-action="add-paper">+ Add paper</button></div>
+  <div class="lit-jumps">
+    <button class="lit-jump" data-action="jump-section" data-target="lit-read"><strong>${readInMonth.length}</strong>Read in ${monthLabel(litMonth)}</button>
+    <button class="lit-jump" data-action="jump-section" data-target="lit-want"><strong>${want.length}</strong>Want to read</button>
+    <button class="lit-jump" data-action="jump-section" data-target="lit-picks"><strong>${sug.length}</strong>${monthLabel(todayStr().slice(0,7))} picks</button>
+  </div>
   <section class="card"><h2>Look up a paper</h2>
     <form id="lookupForm" class="row"><input name="q" class="grow"
       placeholder="Paste a DOI, PMID, or exact title…" aria-label="DOI, PMID, or title lookup" required>
@@ -764,13 +777,13 @@ function viewLiterature(){
     nothing else from this tool leaves your browser. For unpublished or sensitive titles, add manually instead.
     Offline? Manual entry works too.</p>
     <p id="lookupMsg" class="small" role="status"></p></section>
-  <section class="card"><h2>This month's suggestions</h2>
+  <section class="card jump-target" id="lit-picks"><h2>This month's suggestions</h2>
     <p class="small muted">Five random picks from your own want-to-read queue.</p>
     ${sug.length?sug.map(paperHtml).join(""):'<p class="empty">No suggestions drawn yet this month.</p>'}
     <button data-action="draw-suggestions" ${want.length?"":"disabled"}>🎲 Draw 5 from want-to-read</button></section>
-  <section class="card"><h2>Want to read (${want.length})</h2>
+  <section class="card jump-target" id="lit-want"><h2>Want to read (${want.length})</h2>
     ${want.length?want.map(paperHtml).join(""):'<p class="empty">Queue is empty.</p>'}</section>
-  <section class="card"><div class="row"><h2 class="grow">Read in
+  <section class="card jump-target" id="lit-read"><div class="row"><h2 class="grow">Read in
     <input type="month" lang="en-US" id="litMonth" value="${litMonth}" style="width:auto" aria-label="Literature month"></h2></div>
     <p class="small muted">${monthLabel(litMonth)} · ${rs.thisMonth} read this month
       (${diff>=0?"+":""}${diff} vs last month)</p>
@@ -907,7 +920,7 @@ function viewArchive(){
   const cards=list.map(p=>{
     const tasks=sortTasks(state.tasks.filter(t=>t.linkType==="project"&&t.projectId===p.id));
     const doneStages=PROJECT_STAGES.filter(([k])=>p.stages[k].status==="Done").map(([,l])=>l);
-    return `<section class="card"><div class="row"><h2 class="grow">${esc(p.title)}</h2>
+    return `<section class="card jump-target" id="project-${p.id}"><div class="row"><h2 class="grow">${esc(p.title)}</h2>
       <span class="chip a4">Completed ${p.completedDate?fmtDate(p.completedDate):"—"}</span>
       <button class="small" data-action="edit-archive" data-id="${p.id}">Edit archive details</button>
       <button class="small" data-action="unarchive-project" data-id="${p.id}">Unarchive</button>
@@ -1221,6 +1234,18 @@ document.getElementById("app").addEventListener("click",e=>{
   const a=b.dataset.action, id=b.dataset.id;
   const task=()=>byId(state.tasks,id);
   switch(a){
+    case "goto-view": currentView=b.dataset.view; render(); window.scrollTo(0,0); break;
+    case "jump-project": {
+      if(currentView!=="projects"){currentView="projects";render();}
+      const el=document.getElementById("project-"+id);
+      if(el){el.scrollIntoView({behavior:"smooth",block:"start"});el.classList.add("jump-highlight");
+        setTimeout(()=>el.classList.remove("jump-highlight"),1600);}
+      break;}
+    case "jump-section": {
+      const el=document.getElementById(b.dataset.target);
+      if(el){el.scrollIntoView({behavior:"smooth",block:"start"});el.classList.add("jump-highlight");
+        setTimeout(()=>el.classList.remove("jump-highlight"),1600);}
+      break;}
     case "toggle-task": completeTask(task(),b.checked); break;
     case "pin-task": {const t=task();t.pinned=!t.pinned;save();render();break;}
     case "edit-task": openTaskForm(task()); break;
