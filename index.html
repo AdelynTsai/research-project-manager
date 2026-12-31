@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en-US">
+<html lang="${locale()}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -126,16 +126,16 @@ footer{max-width:1180px;margin:0 auto;padding:1rem;color:var(--muted);font-size:
 <div id="veil" aria-hidden="true"></div>
 <header>
   <div class="header-in">
-    <div class="brand"><span id="brandName">Research Project Manager</span><small>Private &amp; local — your data never leaves this browser</small></div>
+    <div class="brand"><span id="brandName">Research Project Manager</span><small id="brandSub">Private &amp; local — your data never leaves this browser</small></div>
     <nav id="nav" aria-label="Main views"></nav>
+    <select id="langSelect" style="width:auto" aria-label="Language">
+      <option value="en">English</option><option value="zh-TW">繁體中文</option><option value="zh-CN">简体中文</option>
+    </select>
     <button id="darkToggle" class="icon" aria-label="Toggle dark mode" title="Toggle dark mode">🌙</button>
   </div>
 </header>
 <main id="app" tabindex="-1"></main>
-<footer>
-  Standalone edition · Data is stored only in this browser (localStorage). Export a JSON backup regularly —
-  clearing browser/site data can erase it. Optional DOI/PMID lookup queries public Crossref/Europe PMC services.
-</footer>
+<footer id="footerText"></footer>
 <div id="modalRoot"></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden aria-label="Import backup file">
 <input type="file" id="backdropFile" accept="image/*" hidden aria-label="Upload backdrop image">
@@ -150,7 +150,6 @@ footer{max-width:1180px;margin:0 auto;padding:1rem;color:var(--muted);font-size:
    ============================================================ */
 const STORAGE_KEY = "research-project-manager:v1";
 const SCHEMA_VERSION = 1;
-const LOCALE = "en-US"; // dates always English, regardless of device locale
 const PROJECT_STAGES = [
   ["experiments","Experiments"],["analyses","Analyses"],["writing","Writing"],
   ["internal_revision","Internal revision"],["submission","Submission"],["rebuttal","Rebuttal"],
@@ -161,6 +160,297 @@ const GRANT_PIPELINE = ["Candidate","Writing","Internal review","Ready","Submitt
 const STAGE_STATUSES = ["Not started","Active","Done","Not relevant"];
 const TASK_STATUSES = ["To do","In progress","Waiting","Blocked","Done"];
 const PRIORITIES = ["Low","Normal","High"];
+/* ============================================================
+   1b. Internationalization — English / 繁體中文 / 简体中文
+   Stored data values (statuses etc.) stay in English internally;
+   only displayed labels are translated. User-entered content is
+   never translated.
+   ============================================================ */
+const I18N={
+en:{defaultName:"Research Project Manager",brandSub:"Private & local — your data never leaves this browser",
+footer:"Standalone edition · Data is stored only in this browser (localStorage). Export a JSON backup regularly — clearing browser/site data can erase it. Optional DOI/PMID lookup queries public Crossref/Europe PMC services.",
+nav_dashboard:"Dashboard",nav_projects:"Projects",nav_grants:"Grants",nav_other:"Other Tasks",nav_journal:"Journal",nav_literature:"Literature",nav_progress:"Progress",nav_archive:"Archive",nav_settings:"Settings",
+mainViews:"Main views",toggleDark:"Toggle dark mode",language:"Language",importFile:"Import backup file",uploadBackdrop:"Upload backdrop image",
+save:"Save",cancel:"Cancel",edit:"Edit",delete:"Delete",add:"Add",archive:"Archive",unarchive:"Unarchive",open:"open",link:"link",
+nothingHere:"Nothing here.",overdue:"Overdue",high:"High",pinNext:"Pin as next action",editTask:"Edit task",deleteTask:"Delete task",markDone:"Mark {title} done",
+title:"Title",notes:"Notes",status:"Status",deadline:"Deadline",priority:"Priority",linkLabel:"Link",
+stage_experiments:"Experiments",stage_analyses:"Analyses",stage_writing:"Writing",stage_internal_revision:"Internal revision",stage_submission:"Submission",stage_rebuttal:"Rebuttal",stage_published:"Published",stage_data_release:"Data release",stage_internal_review:"Internal review",
+st_NotStarted:"Not started",st_Active:"Active",st_Done:"Done",st_NotRelevant:"Not relevant",st_ToDo:"To do",st_InProgress:"In progress",st_Waiting:"Waiting",st_Blocked:"Blocked",
+st_Paused:"Paused",st_Completed:"Completed",st_Archived:"Archived",st_Candidate:"Candidate",st_Ready:"Ready",st_Submitted:"Submitted",st_Decision:"Decision",
+pr_Low:"Low",pr_Normal:"Normal",pr_High:"High",rec_none:"None",rec_daily:"Daily",rec_weekly:"Weekly",rec_monthly:"Monthly",
+other:"Other",otherTask:"Other task",project:"Project",grant:"Grant",belongsTo:"Belongs to",
+newTask:"New task",projectIf:"Project (if project task)",projectStage:"Project stage",grantIf:"Grant (if grant task)",grantStage:"Grant stage",
+waitingOn:"Waiting on (person/thing)",recurrence:"Recurrence",
+titleRequired:"Title is required.",chooseProject:"Choose a project, or set “Belongs to” to Other.",chooseGrant:"Choose a grant, or set “Belongs to” to Other.",
+kindTask:"Task",kindGrant:"Grant",kindStage:"Stage",externalDeadlineSuffix:" — external deadline",internalDeadlineSuffix:" — internal deadline",targetSuffix:" target",
+backupStale:"Your last backup export was over 30 days ago.",backupNever:"You haven't exported a backup yet.",
+backupBanner:"Your data lives only in this browser —",exportBackup:"Export JSON backup",
+welcome:"Welcome 👋",welcomeText:"This is your private research project manager. Everything is stored only in this browser.",
+loadDemo:"Load demo data",createFirst:"Create my first project",importBackupBtn:"Import a backup",
+quickAdd:"Quick add",newTaskPh:"New task…",quickAddTitle:"Quick add task title",quickAddDeadline:"Quick add deadline",
+today:"Today",pinnedNext:"📌 Pinned next actions",thisWeek:"This week",addTaskDue:"Add task due {date}",
+deadlineMark:"{title} deadline",internalMark:"{title} internal",
+upcoming:"Upcoming deadlines",nextMonth:"(next month)",noDeadlines:"No deadlines in the next month.",
+todaysJournal:"Today's journal",notesToday:"Notes for today",anythingToday:"Anything about today…",autosavesJournal:"Autosaves. Full prompts in the Journal tab.",
+panels:"Panels",projectsCount:"{n} projects",grantsCount:"{n} grants",tasksDone:"{done}/{total} tasks done",papersQueued:"{n} papers queued",taskCompletion:"Task completion",
+progressGlance:"Progress glance",fullProgress:"Full progress",stagesDone:"{done}/{total} stages done",activeStages:"Active: {list}",noProjects:"No projects yet.",
+reading:"Reading",openLiterature:"Open literature",readThisMonth:"read this month",vsLastMonth:"({diff} vs last month's {last})",noFinished:"No finished papers yet.",
+stageMatrix:"Stage matrix",nextAction:"📌 Next action",funding:"Funding: {v}",journalLabel:"Journal: {v}",withLabel:"With: {v}",
+targetDate:"target {date}",stageBtn:"Stage…",addTaskBtn:"+ Task",newProject:"+ New project",
+editProject:"Edit project",projectTitle:"Project title",whatAbout:"What is it about?",fundingSupport:"Funding support",
+targetJournal:"Target / submitted journal",collaborators:"Collaborators",themeTags:"Theme tags (comma-separated)",tagsPh:"multiomics, resilience",projectStatus:"Project status",
+stageStatus:"Stage status",targetDateLabel:"Target date",
+pipeline:"Pipeline",external:"External:",internal:"Internal:",programPage:"program page",eligibility:"Eligibility checklist",
+noConditions:"No conditions yet.",deleteCondition:"Delete condition",addConditionPh:"Add eligibility condition…",newCondition:"New eligibility condition",
+newGrant:"+ New grant",noGrants:"No grants yet.",editGrant:"Edit grant",titleProgram:"Title / program",funder:"Funder",
+amount:"Amount",amountPh:"$80,000 / 1 year",pipelineStatus:"Pipeline status",externalDeadline:"External deadline",internalDeadline:"Internal deadline",programLink:"Program link",
+searchPh:"Search…",searchOther:"Search other tasks",filterOther:"Filter other tasks",filterOpen:"Open",filterAll:"All",
+dailyJournal:"Daily Journal",journalDate:"Journal date",journal:"Journal",doneToday:"Done today",blockedBy:"Blocked by",tomorrowFocus:"Tomorrow's focus",
+autosavesType:"Autosaves as you type.",pastEntries:"Past entries",searchJournalPh:"Search journal…",searchJournal:"Search journal",noEntries:"No entries yet.",
+finishedOn:"Finished {date}",markRead:"Mark read",deletePaper:"Delete paper",addPaper:"+ Add paper",
+readInMonth:"Read in {month}",wantToRead:"Want to read",monthPicks:"{month} picks",
+lookupPaper:"Look up a paper",lookupPh:"Paste a DOI, PMID, or exact title…",lookupAria:"DOI, PMID, or title lookup",lookUp:"Look up",
+lookupPrivacy:"🔒 Privacy: lookup sends only this DOI/PMID/title to Europe PMC/Crossref — nothing else from this tool leaves your browser. For unpublished or sensitive titles, add manually instead. Offline? Manual entry works too.",
+suggestions:"This month's suggestions",suggestionsNote:"Five random picks from your own want-to-read queue.",
+noSuggestions:"No suggestions drawn yet this month.",draw5:"🎲 Draw 5 from want-to-read",
+wantToReadCount:"Want to read ({n})",queueEmpty:"Queue is empty.",readIn:"Read in",litMonthAria:"Literature month",
+readThisMonthLine:"{month} · {n} read this month ({diff} vs last month)",nothingFinishedMonth:"Nothing finished this month.",
+editPaper:"Edit paper",authors:"Authors",journalField:"Journal",pubDate:"Publication date",wantStatus:"Want to read",readStatus:"Read",
+finishedReading:"Finished reading",abstractSummary:"Abstract / summary",myNote:"My note",note:"Note",markAsRead:"Mark as read",
+progress:"Progress",tasks:"Tasks",doneWord:"done",completed7:"{n} completed in the last 7 days",
+overdueCount:"Overdue ({n})",waitingBlocked:"Waiting / blocked ({n})",grantsPipeline:"Grants pipeline",
+workloadByStage:"Open workload by stage",perProject:"Per-project completion",stagesTasksLine:"stages {d}/{total}, tasks {td}/{tt}",
+archiveTitle:"Archive “{title}”",completedDate:"Completed date",completionNote:"Completion note / outcome (optional)",
+completionPh:"e.g. Published in …, DOI …; data released at …",
+openTasksArchiveOne:"{n} task is still open — it'll be kept in the archive history, not deleted.",
+openTasksArchiveMany:"{n} tasks are still open — they'll be kept in the archive history, not deleted.",
+completedOn:"Completed {date}",editArchive:"Edit archive details",doneStages:"✓ Done stages: {list}",noDoneStages:"No stages marked Done.",
+tasksDoneLine:"{done}/{total} tasks done",openAtArchive:"{n} open at archive time",fullHistory:"Full history — stages & tasks",
+dueOn:"due {date}",completedAt:"completed {date}",
+searchArchivePh:"Search archived projects, outcomes, or task names…",searchArchive:"Search archive",sortArchive:"Sort archive",
+newestFirst:"Newest completed first",oldestFirst:"Oldest completed first",
+archiveNote:"Completed projects live here with all their stages, notes, and tasks. They no longer appear on the Dashboard, Projects, or Progress.",
+noArchived:"No archived projects yet. Use the Archive button on a project card when it is completed.",
+settings:"Settings",toolName:"Tool name",
+toolNameNote:"Make it yours — special characters and emoji are welcome, e.g. “🧠 My Lab Planner ✨”.",
+toolNameLabel:"Name shown in the header and browser tab",
+backdropImage:"Backdrop image",
+backdropNote:"Upload your own image to sit behind the dashboard. It's compressed and stored only in this browser; a frosted veil keeps text readable. We can also match the color palette to it.",
+replaceImage:"Replace image",uploadImage:"Upload image",removeImage:"Remove image",useImageColors:"Use colors matched to my image",
+imagePalette:"Image-matched palette:",colorPalettes:"Color palettes",
+palettesNote:"22 original preset palettes created for this project. Background, surface, accents, and text colors are derived automatically with readable contrast.",
+usePalette:"Use palette {name}",appearance:"Appearance",darkMode:"Dark mode",yourData:"Your data",
+storedOnly:"Stored only in this browser (localStorage).",lastExport:"Last backup export: {date}.",noExport:"No backup exported yet.",
+importBackup:"Import JSON backup",clearDemo:"Clear demo data",clearAll:"Clear all data",
+cat_Signature:"Signature",cat_Bright:"Bright",cat_Spring:"Spring",cat_Summer:"Summer",cat_Pastel:"Pastel",cat_Autumn:"Autumn",cat_Winter:"Winter",cat_Gemstone:"Gemstone",cat_Custom:"Custom",
+saveFull:"Could not save locally — browser storage may be full (a large backdrop image is the usual cause). Export a backup, then try a smaller image.",
+imageTooLarge:"That image is too large to store locally even after compression. Try a smaller one.",imageUnreadable:"Could not read that image file.",
+invalidJson:"That file isn't valid JSON — import cancelled.",notBackup:"That doesn't look like a backup of this tool — import cancelled.",
+importReplace:"Importing will REPLACE all current data in this browser. Continue?",imported:"Backup imported.",
+lookingUp:"Looking up…",foundPaper:"Found — check the details and save.",
+notFoundPaper:"Couldn't find it (or you're offline). You can add it manually with “+ Add paper”.",
+confirmDeleteTask:"Delete this task?",confirmDeleteProject:"Delete this project and its tasks?",confirmDeleteGrant:"Delete this grant and its tasks?",
+confirmDeleteJournal:"Delete the journal entry for {date}?",confirmDeletePaper:"Delete this paper?",confirmRemoveBackdrop:"Remove the backdrop image?",
+demoAlready:"Demo data is already loaded.",confirmClearDemo:"Remove all demo data? Your own entries stay.",
+confirmClearAll:"Delete ALL data in this browser? Export a backup first if unsure.",
+langSection:"Language",langNote:"Interface language. Your own entries stay exactly as you typed them."},
+"zh-TW":{defaultName:"研途漫遊",brandSub:"私密、本機儲存 — 你的資料不會離開這個瀏覽器",
+footer:"獨立版 · 資料只儲存在這個瀏覽器（localStorage）。請定期匯出 JSON 備份 — 清除瀏覽器／網站資料可能會將其刪除。選用的 DOI/PMID 查詢會連到公開的 Crossref／Europe PMC 服務。",
+nav_dashboard:"總覽",nav_projects:"專案",nav_grants:"經費申請",nav_other:"其他任務",nav_journal:"日誌",nav_literature:"文獻",nav_progress:"進度",nav_archive:"封存",nav_settings:"設定",
+mainViews:"主要頁面",toggleDark:"切換深色模式",language:"語言",importFile:"匯入備份檔案",uploadBackdrop:"上傳背景圖片",
+save:"儲存",cancel:"取消",edit:"編輯",delete:"刪除",add:"新增",archive:"封存",unarchive:"取消封存",open:"開啟",link:"連結",
+nothingHere:"這裡還沒有內容。",overdue:"逾期",high:"高",pinNext:"釘選為下一步行動",editTask:"編輯任務",deleteTask:"刪除任務",markDone:"將「{title}」標記為完成",
+title:"標題",notes:"備註",status:"狀態",deadline:"截止日期",priority:"優先順序",linkLabel:"連結",
+stage_experiments:"實驗",stage_analyses:"分析",stage_writing:"撰寫",stage_internal_revision:"內部修訂",stage_submission:"投稿",stage_rebuttal:"回覆審查",stage_published:"已發表",stage_data_release:"資料公開",stage_internal_review:"內部審查",
+st_NotStarted:"未開始",st_Active:"進行中",st_Done:"完成",st_NotRelevant:"不適用",st_ToDo:"待辦",st_InProgress:"進行中",st_Waiting:"等待中",st_Blocked:"受阻",
+st_Paused:"暫停",st_Completed:"已完成",st_Archived:"已封存",st_Candidate:"候選",st_Ready:"可送出",st_Submitted:"已送出",st_Decision:"審查結果",
+pr_Low:"低",pr_Normal:"一般",pr_High:"高",rec_none:"無",rec_daily:"每天",rec_weekly:"每週",rec_monthly:"每月",
+other:"其他",otherTask:"其他任務",project:"專案",grant:"經費申請",belongsTo:"所屬",
+newTask:"新任務",projectIf:"專案（若為專案任務）",projectStage:"專案階段",grantIf:"經費申請（若為申請任務）",grantStage:"申請階段",
+waitingOn:"等待對象（人／事項）",recurrence:"重複",
+titleRequired:"請填寫標題。",chooseProject:"請選擇專案，或將「所屬」改為其他。",chooseGrant:"請選擇經費申請，或將「所屬」改為其他。",
+kindTask:"任務",kindGrant:"經費申請",kindStage:"階段",externalDeadlineSuffix:" — 外部截止",internalDeadlineSuffix:" — 內部截止",targetSuffix:" 目標日期",
+backupStale:"你上次匯出備份已超過 30 天。",backupNever:"你還沒有匯出過備份。",
+backupBanner:"你的資料只存在這個瀏覽器 —",exportBackup:"匯出 JSON 備份",
+welcome:"歡迎 👋",welcomeText:"這是你的私人研究專案管理工具。所有資料只儲存在這個瀏覽器。",
+loadDemo:"載入示範資料",createFirst:"建立我的第一個專案",importBackupBtn:"匯入備份",
+quickAdd:"快速新增",newTaskPh:"新任務…",quickAddTitle:"快速新增任務標題",quickAddDeadline:"快速新增截止日期",
+today:"今天",pinnedNext:"📌 釘選的下一步行動",thisWeek:"本週",addTaskDue:"新增 {date} 到期的任務",
+deadlineMark:"{title} 截止",internalMark:"{title} 內部截止",
+upcoming:"即將到期的期限",nextMonth:"（未來一個月）",noDeadlines:"未來一個月沒有期限。",
+todaysJournal:"今日日誌",notesToday:"今日筆記",anythingToday:"記錄今天的任何事…",autosavesJournal:"自動儲存。完整提示在日誌分頁。",
+panels:"概覽",projectsCount:"{n} 個專案",grantsCount:"{n} 個經費申請",tasksDone:"任務完成 {done}/{total}",papersQueued:"待讀文獻 {n} 篇",taskCompletion:"任務完成率",
+progressGlance:"進度一覽",fullProgress:"完整進度",stagesDone:"階段完成 {done}/{total}",activeStages:"進行中：{list}",noProjects:"還沒有專案。",
+reading:"閱讀",openLiterature:"開啟文獻",readThisMonth:"本月已讀",vsLastMonth:"（{diff}，上月 {last} 篇）",noFinished:"還沒有讀完的文獻。",
+stageMatrix:"階段矩陣",nextAction:"📌 下一步行動",funding:"經費：{v}",journalLabel:"期刊：{v}",withLabel:"合作者：{v}",
+targetDate:"目標 {date}",stageBtn:"階段…",addTaskBtn:"+ 任務",newProject:"+ 新專案",
+editProject:"編輯專案",projectTitle:"專案標題",whatAbout:"專案內容",fundingSupport:"經費來源",
+targetJournal:"目標／已投稿期刊",collaborators:"合作者",themeTags:"主題標籤（以逗號分隔）",tagsPh:"multiomics, resilience",projectStatus:"專案狀態",
+stageStatus:"階段狀態",targetDateLabel:"目標日期",
+pipeline:"申請流程",external:"外部截止：",internal:"內部截止：",programPage:"計畫頁面",eligibility:"資格檢查清單",
+noConditions:"還沒有資格條件。",deleteCondition:"刪除條件",addConditionPh:"新增資格條件…",newCondition:"新資格條件",
+newGrant:"+ 新經費申請",noGrants:"還沒有經費申請。",editGrant:"編輯經費申請",titleProgram:"標題／計畫名稱",funder:"資助單位",
+amount:"金額",amountPh:"$80,000 / 1 年",pipelineStatus:"流程狀態",externalDeadline:"外部截止日期",internalDeadline:"內部截止日期",programLink:"計畫連結",
+searchPh:"搜尋…",searchOther:"搜尋其他任務",filterOther:"篩選其他任務",filterOpen:"未完成",filterAll:"全部",
+dailyJournal:"每日日誌",journalDate:"日誌日期",journal:"日誌",doneToday:"今天完成",blockedBy:"卡關原因",tomorrowFocus:"明日重點",
+autosavesType:"輸入時自動儲存。",pastEntries:"過去的紀錄",searchJournalPh:"搜尋日誌…",searchJournal:"搜尋日誌",noEntries:"還沒有紀錄。",
+finishedOn:"讀完於 {date}",markRead:"標記已讀",deletePaper:"刪除文獻",addPaper:"+ 新增文獻",
+readInMonth:"{month}已讀",wantToRead:"想讀",monthPicks:"{month}推薦",
+lookupPaper:"查詢文獻",lookupPh:"貼上 DOI、PMID 或完整標題…",lookupAria:"DOI、PMID 或標題查詢",lookUp:"查詢",
+lookupPrivacy:"🔒 隱私：查詢只會把這個 DOI／PMID／標題送到 Europe PMC／Crossref — 這個工具裡的其他內容都不會離開你的瀏覽器。未發表或敏感的標題請改用手動新增。離線時也能手動新增。",
+suggestions:"本月推薦",suggestionsNote:"從你的想讀清單隨機抽選五篇。",
+noSuggestions:"本月還沒有抽選推薦。",draw5:"🎲 從想讀清單抽 5 篇",
+wantToReadCount:"想讀（{n}）",queueEmpty:"清單是空的。",readIn:"已讀於",litMonthAria:"文獻月份",
+readThisMonthLine:"{month} · 本月已讀 {n} 篇（{diff}，與上月相比）",nothingFinishedMonth:"本月還沒有讀完的文獻。",
+editPaper:"編輯文獻",authors:"作者",journalField:"期刊",pubDate:"發表日期",wantStatus:"想讀",readStatus:"已讀",
+finishedReading:"讀完日期",abstractSummary:"摘要",myNote:"我的筆記",note:"筆記",markAsRead:"標記為已讀",
+progress:"進度",tasks:"任務",doneWord:"完成",completed7:"過去 7 天完成 {n} 項",
+overdueCount:"逾期（{n}）",waitingBlocked:"等待中／受阻（{n}）",grantsPipeline:"經費申請流程",
+workloadByStage:"各階段未完成工作量",perProject:"各專案完成度",stagesTasksLine:"階段 {d}/{total}，任務 {td}/{tt}",
+archiveTitle:"封存「{title}」",completedDate:"完成日期",completionNote:"完成備註／成果（選填）",
+completionPh:"例如：已發表於…，DOI…；資料公開於…",
+openTasksArchiveOne:"還有 {n} 個任務未完成 — 會保留在封存紀錄中，不會刪除。",
+openTasksArchiveMany:"還有 {n} 個任務未完成 — 會保留在封存紀錄中，不會刪除。",
+completedOn:"完成於 {date}",editArchive:"編輯封存資訊",doneStages:"✓ 已完成階段：{list}",noDoneStages:"還沒有階段標記為完成。",
+tasksDoneLine:"任務完成 {done}/{total}",openAtArchive:"封存時未完成 {n} 項",fullHistory:"完整紀錄 — 階段與任務",
+dueOn:"到期 {date}",completedAt:"完成於 {date}",
+searchArchivePh:"搜尋已封存專案、成果或任務名稱…",searchArchive:"搜尋封存",sortArchive:"封存排序",
+newestFirst:"最近完成優先",oldestFirst:"最早完成優先",
+archiveNote:"完成的專案會連同所有階段、備註與任務保存在這裡，不再出現在總覽、專案與進度頁。",
+noArchived:"還沒有已封存的專案。專案完成時，點專案卡片上的封存按鈕即可。",
+settings:"設定",toolName:"工具名稱",
+toolNameNote:"取個屬於你的名字 — 可以用特殊字元與 emoji，例如「🧠 My Lab Planner ✨」。",
+toolNameLabel:"顯示在頁首與瀏覽器分頁的名稱",
+backdropImage:"背景圖片",
+backdropNote:"上傳你自己的圖片作為頁面背景。圖片會壓縮後只儲存在這個瀏覽器，並加上霧面效果保持文字易讀；也可以依圖片自動配色。",
+replaceImage:"更換圖片",uploadImage:"上傳圖片",removeImage:"移除圖片",useImageColors:"使用與圖片相配的顏色",
+imagePalette:"依圖片配色：",colorPalettes:"配色方案",
+palettesNote:"本專案原創的 22 組預設配色。背景、卡片、強調色與文字顏色會自動推導並保持可讀對比。",
+usePalette:"使用配色 {name}",appearance:"外觀",darkMode:"深色模式",yourData:"你的資料",
+storedOnly:"只儲存在這個瀏覽器（localStorage）。",lastExport:"上次匯出備份：{date}。",noExport:"還沒有匯出過備份。",
+importBackup:"匯入 JSON 備份",clearDemo:"清除示範資料",clearAll:"清除全部資料",
+cat_Signature:"招牌",cat_Bright:"明亮",cat_Spring:"春天",cat_Summer:"夏天",cat_Pastel:"粉彩",cat_Autumn:"秋天",cat_Winter:"冬天",cat_Gemstone:"寶石",cat_Custom:"自訂",
+saveFull:"無法儲存在本機 — 瀏覽器儲存空間可能已滿（通常是背景圖片太大）。請先匯出備份，再改用較小的圖片。",
+imageTooLarge:"這張圖片壓縮後仍太大，無法儲存在本機。請改用較小的圖片。",imageUnreadable:"無法讀取這個圖片檔案。",
+invalidJson:"這個檔案不是有效的 JSON — 已取消匯入。",notBackup:"這看起來不是這個工具的備份 — 已取消匯入。",
+importReplace:"匯入會取代這個瀏覽器中的全部現有資料。要繼續嗎？",imported:"備份已匯入。",
+lookingUp:"查詢中…",foundPaper:"找到文獻 — 請檢查內容後儲存。",
+notFoundPaper:"找不到（或目前離線）。你可以用「+ 新增文獻」手動新增。",
+confirmDeleteTask:"要刪除這個任務嗎？",confirmDeleteProject:"要刪除這個專案與其任務嗎？",confirmDeleteGrant:"要刪除這個經費申請與其任務嗎？",
+confirmDeleteJournal:"要刪除 {date} 的日誌嗎？",confirmDeletePaper:"要刪除這篇文獻嗎？",confirmRemoveBackdrop:"要移除背景圖片嗎？",
+demoAlready:"示範資料已經載入。",confirmClearDemo:"要移除全部示範資料嗎？你自己的紀錄會保留。",
+confirmClearAll:"要刪除這個瀏覽器中的全部資料嗎？不確定時請先匯出備份。",
+langSection:"語言",langNote:"介面語言。你自己輸入的內容會保持原樣。"},
+"zh-CN":{defaultName:"研途漫遊",brandSub:"私密、本地存储 — 你的数据不会离开这个浏览器",
+footer:"独立版 · 数据只存储在这个浏览器（localStorage）。请定期导出 JSON 备份 — 清除浏览器／网站数据可能会将其删除。可选的 DOI/PMID 查询会连接到公开的 Crossref／Europe PMC 服务。",
+nav_dashboard:"总览",nav_projects:"项目",nav_grants:"经费申请",nav_other:"其他任务",nav_journal:"日志",nav_literature:"文献",nav_progress:"进度",nav_archive:"归档",nav_settings:"设置",
+mainViews:"主要页面",toggleDark:"切换深色模式",language:"语言",importFile:"导入备份文件",uploadBackdrop:"上传背景图片",
+save:"保存",cancel:"取消",edit:"编辑",delete:"删除",add:"添加",archive:"归档",unarchive:"取消归档",open:"打开",link:"链接",
+nothingHere:"这里还没有内容。",overdue:"逾期",high:"高",pinNext:"置顶为下一步行动",editTask:"编辑任务",deleteTask:"删除任务",markDone:"将「{title}」标记为完成",
+title:"标题",notes:"备注",status:"状态",deadline:"截止日期",priority:"优先级",linkLabel:"链接",
+stage_experiments:"实验",stage_analyses:"分析",stage_writing:"撰写",stage_internal_revision:"内部修订",stage_submission:"投稿",stage_rebuttal:"回复审稿",stage_published:"已发表",stage_data_release:"数据公开",stage_internal_review:"内部审查",
+st_NotStarted:"未开始",st_Active:"进行中",st_Done:"完成",st_NotRelevant:"不适用",st_ToDo:"待办",st_InProgress:"进行中",st_Waiting:"等待中",st_Blocked:"受阻",
+st_Paused:"暂停",st_Completed:"已完成",st_Archived:"已归档",st_Candidate:"候选",st_Ready:"可提交",st_Submitted:"已提交",st_Decision:"审查结果",
+pr_Low:"低",pr_Normal:"一般",pr_High:"高",rec_none:"无",rec_daily:"每天",rec_weekly:"每周",rec_monthly:"每月",
+other:"其他",otherTask:"其他任务",project:"项目",grant:"经费申请",belongsTo:"所属",
+newTask:"新任务",projectIf:"项目（若为项目任务）",projectStage:"项目阶段",grantIf:"经费申请（若为申请任务）",grantStage:"申请阶段",
+waitingOn:"等待对象（人／事项）",recurrence:"重复",
+titleRequired:"请填写标题。",chooseProject:"请选择项目，或将「所属」改为其他。",chooseGrant:"请选择经费申请，或将「所属」改为其他。",
+kindTask:"任务",kindGrant:"经费申请",kindStage:"阶段",externalDeadlineSuffix:" — 外部截止",internalDeadlineSuffix:" — 内部截止",targetSuffix:" 目标日期",
+backupStale:"你上次导出备份已超过 30 天。",backupNever:"你还没有导出过备份。",
+backupBanner:"你的数据只存在这个浏览器 —",exportBackup:"导出 JSON 备份",
+welcome:"欢迎 👋",welcomeText:"这是你的私人研究项目管理工具。所有数据只存储在这个浏览器。",
+loadDemo:"加载示例数据",createFirst:"创建我的第一个项目",importBackupBtn:"导入备份",
+quickAdd:"快速添加",newTaskPh:"新任务…",quickAddTitle:"快速添加任务标题",quickAddDeadline:"快速添加截止日期",
+today:"今天",pinnedNext:"📌 置顶的下一步行动",thisWeek:"本周",addTaskDue:"添加 {date} 到期的任务",
+deadlineMark:"{title} 截止",internalMark:"{title} 内部截止",
+upcoming:"即将到期的期限",nextMonth:"（未来一个月）",noDeadlines:"未来一个月没有期限。",
+todaysJournal:"今日日志",notesToday:"今日笔记",anythingToday:"记录今天的任何事…",autosavesJournal:"自动保存。完整提示在日志标签页。",
+panels:"概览",projectsCount:"{n} 个项目",grantsCount:"{n} 个经费申请",tasksDone:"任务完成 {done}/{total}",papersQueued:"待读文献 {n} 篇",taskCompletion:"任务完成率",
+progressGlance:"进度一览",fullProgress:"完整进度",stagesDone:"阶段完成 {done}/{total}",activeStages:"进行中：{list}",noProjects:"还没有项目。",
+reading:"阅读",openLiterature:"打开文献",readThisMonth:"本月已读",vsLastMonth:"（{diff}，上月 {last} 篇）",noFinished:"还没有读完的文献。",
+stageMatrix:"阶段矩阵",nextAction:"📌 下一步行动",funding:"经费：{v}",journalLabel:"期刊：{v}",withLabel:"合作者：{v}",
+targetDate:"目标 {date}",stageBtn:"阶段…",addTaskBtn:"+ 任务",newProject:"+ 新项目",
+editProject:"编辑项目",projectTitle:"项目标题",whatAbout:"项目内容",fundingSupport:"经费来源",
+targetJournal:"目标／已投稿期刊",collaborators:"合作者",themeTags:"主题标签（以逗号分隔）",tagsPh:"multiomics, resilience",projectStatus:"项目状态",
+stageStatus:"阶段状态",targetDateLabel:"目标日期",
+pipeline:"申请流程",external:"外部截止：",internal:"内部截止：",programPage:"项目页面",eligibility:"资格检查清单",
+noConditions:"还没有资格条件。",deleteCondition:"删除条件",addConditionPh:"添加资格条件…",newCondition:"新资格条件",
+newGrant:"+ 新经费申请",noGrants:"还没有经费申请。",editGrant:"编辑经费申请",titleProgram:"标题／项目名称",funder:"资助单位",
+amount:"金额",amountPh:"$80,000 / 1 年",pipelineStatus:"流程状态",externalDeadline:"外部截止日期",internalDeadline:"内部截止日期",programLink:"项目链接",
+searchPh:"搜索…",searchOther:"搜索其他任务",filterOther:"筛选其他任务",filterOpen:"未完成",filterAll:"全部",
+dailyJournal:"每日日志",journalDate:"日志日期",journal:"日志",doneToday:"今天完成",blockedBy:"卡住的原因",tomorrowFocus:"明日重点",
+autosavesType:"输入时自动保存。",pastEntries:"过去的记录",searchJournalPh:"搜索日志…",searchJournal:"搜索日志",noEntries:"还没有记录。",
+finishedOn:"读完于 {date}",markRead:"标记已读",deletePaper:"删除文献",addPaper:"+ 添加文献",
+readInMonth:"{month}已读",wantToRead:"想读",monthPicks:"{month}推荐",
+lookupPaper:"查询文献",lookupPh:"粘贴 DOI、PMID 或完整标题…",lookupAria:"DOI、PMID 或标题查询",lookUp:"查询",
+lookupPrivacy:"🔒 隐私：查询只会把这个 DOI／PMID／标题发送到 Europe PMC／Crossref — 这个工具里的其他内容都不会离开你的浏览器。未发表或敏感的标题请改用手动添加。离线时也能手动添加。",
+suggestions:"本月推荐",suggestionsNote:"从你的想读清单随机抽选五篇。",
+noSuggestions:"本月还没有抽选推荐。",draw5:"🎲 从想读清单抽 5 篇",
+wantToReadCount:"想读（{n}）",queueEmpty:"清单是空的。",readIn:"已读于",litMonthAria:"文献月份",
+readThisMonthLine:"{month} · 本月已读 {n} 篇（{diff}，与上月相比）",nothingFinishedMonth:"本月还没有读完的文献。",
+editPaper:"编辑文献",authors:"作者",journalField:"期刊",pubDate:"发表日期",wantStatus:"想读",readStatus:"已读",
+finishedReading:"读完日期",abstractSummary:"摘要",myNote:"我的笔记",note:"笔记",markAsRead:"标记为已读",
+progress:"进度",tasks:"任务",doneWord:"完成",completed7:"过去 7 天完成 {n} 项",
+overdueCount:"逾期（{n}）",waitingBlocked:"等待中／受阻（{n}）",grantsPipeline:"经费申请流程",
+workloadByStage:"各阶段未完成工作量",perProject:"各项目完成度",stagesTasksLine:"阶段 {d}/{total}，任务 {td}/{tt}",
+archiveTitle:"归档「{title}」",completedDate:"完成日期",completionNote:"完成备注／成果（可选）",
+completionPh:"例如：已发表于…，DOI…；数据公开于…",
+openTasksArchiveOne:"还有 {n} 个任务未完成 — 会保留在归档记录中，不会删除。",
+openTasksArchiveMany:"还有 {n} 个任务未完成 — 会保留在归档记录中，不会删除。",
+completedOn:"完成于 {date}",editArchive:"编辑归档信息",doneStages:"✓ 已完成阶段：{list}",noDoneStages:"还没有阶段标记为完成。",
+tasksDoneLine:"任务完成 {done}/{total}",openAtArchive:"归档时未完成 {n} 项",fullHistory:"完整记录 — 阶段与任务",
+dueOn:"到期 {date}",completedAt:"完成于 {date}",
+searchArchivePh:"搜索已归档项目、成果或任务名称…",searchArchive:"搜索归档",sortArchive:"归档排序",
+newestFirst:"最近完成优先",oldestFirst:"最早完成优先",
+archiveNote:"完成的项目会连同所有阶段、备注与任务保存在这里，不再出现在总览、项目与进度页。",
+noArchived:"还没有已归档的项目。项目完成时，点击项目卡片上的归档按钮即可。",
+settings:"设置",toolName:"工具名称",
+toolNameNote:"取个属于你的名字 — 可以用特殊字符与 emoji，例如「🧠 My Lab Planner ✨」。",
+toolNameLabel:"显示在页眉与浏览器标签页的名称",
+backdropImage:"背景图片",
+backdropNote:"上传你自己的图片作为页面背景。图片会压缩后只存储在这个浏览器，并加上磨砂效果保持文字易读；也可以根据图片自动配色。",
+replaceImage:"更换图片",uploadImage:"上传图片",removeImage:"移除图片",useImageColors:"使用与图片相配的颜色",
+imagePalette:"根据图片配色：",colorPalettes:"配色方案",
+palettesNote:"本项目原创的 22 组预设配色。背景、卡片、强调色与文字颜色会自动推导并保持可读对比度。",
+usePalette:"使用配色 {name}",appearance:"外观",darkMode:"深色模式",yourData:"你的数据",
+storedOnly:"只存储在这个浏览器（localStorage）。",lastExport:"上次导出备份：{date}。",noExport:"还没有导出过备份。",
+importBackup:"导入 JSON 备份",clearDemo:"清除示例数据",clearAll:"清除全部数据",
+cat_Signature:"招牌",cat_Bright:"明亮",cat_Spring:"春天",cat_Summer:"夏天",cat_Pastel:"粉彩",cat_Autumn:"秋天",cat_Winter:"冬天",cat_Gemstone:"宝石",cat_Custom:"自定义",
+saveFull:"无法保存在本地 — 浏览器存储空间可能已满（通常是背景图片太大）。请先导出备份，再改用较小的图片。",
+imageTooLarge:"这张图片压缩后仍太大，无法保存在本地。请改用较小的图片。",imageUnreadable:"无法读取这个图片文件。",
+invalidJson:"这个文件不是有效的 JSON — 已取消导入。",notBackup:"这看起来不是这个工具的备份 — 已取消导入。",
+importReplace:"导入会替换这个浏览器中的全部现有数据。要继续吗？",imported:"备份已导入。",
+lookingUp:"查询中…",foundPaper:"找到文献 — 请检查内容后保存。",
+notFoundPaper:"找不到（或目前离线）。你可以用「+ 添加文献」手动添加。",
+confirmDeleteTask:"要删除这个任务吗？",confirmDeleteProject:"要删除这个项目及其任务吗？",confirmDeleteGrant:"要删除这个经费申请及其任务吗？",
+confirmDeleteJournal:"要删除 {date} 的日志吗？",confirmDeletePaper:"要删除这篇文献吗？",confirmRemoveBackdrop:"要移除背景图片吗？",
+demoAlready:"示例数据已经加载。",confirmClearDemo:"要移除全部示例数据吗？你自己的记录会保留。",
+confirmClearAll:"要删除这个浏览器中的全部数据吗？不确定时请先导出备份。",
+langSection:"语言",langNote:"界面语言。你自己输入的内容会保持原样。"}};
+const LANGS=["en","zh-TW","zh-CN"];
+function detectLang(){
+  const list=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language||"en"];
+  for(const raw of list){ const l=String(raw).toLowerCase();
+    if(l.startsWith("zh-tw")||l.startsWith("zh-hk")||l.startsWith("zh-hant")||l.startsWith("zh-mo")) return "zh-TW";
+    if(l.startsWith("zh")) return "zh-CN";
+    if(l.startsWith("en")) return "en";
+  }
+  return "en";
+}
+function currentLang(){
+  const l=(typeof state!=="undefined"&&state&&state.settings)?state.settings.lang:"";
+  return LANGS.includes(l)?l:detectLang();
+}
+function locale(){ return currentLang()==="en"?"en-US":currentLang(); }
+function t(key,vars){
+  let s=(I18N[currentLang()]&&I18N[currentLang()][key])||I18N.en[key]||key;
+  if(vars) Object.keys(vars).forEach(k=>{ s=s.split("{"+k+"}").join(String(vars[k])); });
+  return s;
+}
+function stLabel(v){ const map={"Not started":"st_NotStarted","Not relevant":"st_NotRelevant","To do":"st_ToDo","In progress":"st_InProgress"};
+  const k=map[v]||("st_"+String(v||"")); return I18N.en[k]?t(k):String(v||""); }
+function prLabel(v){ const k="pr_"+String(v||""); return I18N.en[k]?t(k):String(v||""); }
 const PALETTES = [
   {id:"ivory-omics",name:"Ivory Omics (default)",category:"Signature",colors:["#FBF6EC", "#7C86C2", "#C97B63", "#8FAE94", "#D9A95C"]},
   {id:"coral-circuit",name:"Coral Circuit",category:"Bright",colors:["#FF6B5E", "#FFC24B", "#2EC4B6", "#4361EE", "#FFF3E4"]},
@@ -194,17 +484,17 @@ const todayStr = (d=new Date()) => d.getFullYear()+"-"+String(d.getMonth()+1).pa
 const addDays = (s,n) => { const d=new Date(s+"T12:00:00"); d.setDate(d.getDate()+n); return todayStr(d); };
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function fmtDate(s){ if(!s) return ""; const d=new Date(s+"T12:00:00");
-  return isNaN(d)?s:d.toLocaleDateString(LOCALE,{weekday:"short",month:"short",day:"numeric",year:"numeric"}); }
+  return isNaN(d)?s:d.toLocaleDateString(locale(),{weekday:"short",month:"short",day:"numeric",year:"numeric"}); }
 function fmtDateShort(s){ if(!s) return ""; const d=new Date(s+"T12:00:00");
-  return isNaN(d)?s:d.toLocaleDateString(LOCALE,{month:"short",day:"numeric"}); }
+  return isNaN(d)?s:d.toLocaleDateString(locale(),{month:"short",day:"numeric"}); }
 function monthLabel(ym){ const d=new Date(ym+"-15T12:00:00");
-  return d.toLocaleDateString(LOCALE,{month:"long",year:"numeric"}); }
+  return d.toLocaleDateString(locale(),{month:"long",year:"numeric"}); }
 
 function emptyStages(list){ const o={}; list.forEach(([k])=>o[k]={status:"Not started",target:"",notes:""}); return o; }
 function blankState(){ return {
   version:SCHEMA_VERSION, projects:[], grants:[], tasks:[], journal:{}, literature:[],
   suggestions:{month:"",ids:[]},
-  settings:{toolName:"Research Project Manager",paletteId:"ivory-omics",customPalette:null,useImageColors:false,backdrop:"",dark:false},
+  settings:{toolName:"",lang:"",paletteId:"ivory-omics",customPalette:null,useImageColors:false,backdrop:"",dark:false},
   meta:{created:new Date().toISOString(),lastExport:"",demoLoaded:false}
 };}
 function migrate(raw){
@@ -215,6 +505,7 @@ function migrate(raw){
   s.journal = (s.journal && typeof s.journal==="object")?s.journal:{};
   s.suggestions = s.suggestions||{month:"",ids:[]};
   s.settings = Object.assign(blankState().settings, s.settings||{});
+  if(!LANGS.includes(s.settings.lang)) s.settings.lang=detectLang();
   s.projects.forEach(p=>{ p.completedDate=p.completedDate||""; p.completionNote=p.completionNote||"";
     p.preArchiveStatus=p.preArchiveStatus||""; p.archivedOpenTaskCount=p.archivedOpenTaskCount||0; });
   s.meta = Object.assign(blankState().meta, s.meta||{});
@@ -228,12 +519,12 @@ try{ state = migrate(JSON.parse(localStorage.getItem(STORAGE_KEY)||"null")); }
 catch(e){ state = blankState(); }
 function save(){
   try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch(e){ alert("Could not save locally — browser storage may be full (a large backdrop image is the usual cause). Export a backup, then try a smaller image."); }
+  catch(e){ alert(t("saveFull")); }
 }
 const byId = (arr,id)=>arr.find(x=>x.id===id);
 const projectName = id => (byId(state.projects,id)||{}).title||"";
 const grantName = id => (byId(state.grants,id)||{}).title||"";
-const stageLabel = k => (PROJECT_STAGES.concat(GRANT_STAGES).find(([x])=>x===k)||[])[1]||k;
+const stageLabel = k => { const key="stage_"+k; return I18N.en[key]?t(key):k; };
 const isArchived = p => p && p.status==="Archived";
 const activeProjects = () => state.projects.filter(p=>!isArchived(p));
 const archivedProjects = () => state.projects.filter(isArchived);
@@ -296,9 +587,21 @@ function applyTheme(){
   const bd=document.getElementById("backdrop");
   bd.style.backgroundImage = s.backdrop?`url(${s.backdrop})`:"";
   document.getElementById("darkToggle").textContent = dark?"☀️":"🌙";
-  const toolName=(s.toolName||"").trim()||"Research Project Manager";
+  const custom=(s.toolName||"").trim();
+  const isDefaultName=!custom||custom==="Research Project Manager"||custom==="研途"||custom==="研途漫遊";
+  const toolName=isDefaultName?t("defaultName"):custom;
   document.getElementById("brandName").textContent=toolName;
   document.title=toolName;
+  document.documentElement.lang=currentLang();
+  document.getElementById("brandSub").textContent=t("brandSub");
+  document.getElementById("footerText").textContent=t("footer");
+  document.getElementById("nav").setAttribute("aria-label",t("mainViews"));
+  const dt=document.getElementById("darkToggle");
+  dt.setAttribute("aria-label",t("toggleDark")); dt.title=t("toggleDark");
+  const ls=document.getElementById("langSelect");
+  ls.setAttribute("aria-label",t("language")); ls.value=currentLang();
+  document.getElementById("importFile").setAttribute("aria-label",t("importFile"));
+  document.getElementById("backdropFile").setAttribute("aria-label",t("uploadBackdrop"));
 }
 /* Extract a 5-color palette from an image via canvas sampling. */
 function extractPalette(img){
@@ -327,7 +630,7 @@ function extractPalette(img){
    4. Generic modal form
    fields: {name,label,type,value,options:[[v,label]],required,placeholder}
    ============================================================ */
-function openForm(title,fields,onSubmit,submitLabel="Save"){
+function openForm(title,fields,onSubmit,submitLabel){ submitLabel=submitLabel||t("save");
   const root=document.getElementById("modalRoot");
   const fieldHtml=f=>{
     const v=esc(f.value??"");
@@ -340,11 +643,11 @@ function openForm(title,fields,onSubmit,submitLabel="Save"){
       style="width:auto"> ${esc(f.label)}</label>`;
     return `<label for="f_${f.name}">${esc(f.label)}</label>
       <input id="f_${f.name}" name="${f.name}" type="${f.type||"text"}" value="${v}"
-        ${f.type==="date"?'lang="en-US"':""} placeholder="${esc(f.placeholder||"")}" ${f.required?"required":""}>`;
+        ${f.type==="date"?'lang="' + locale() + '"':""} placeholder="${esc(f.placeholder||"")}" ${f.required?"required":""}>`;
   };
   root.innerHTML=`<div class="modal-back" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <form class="modal" id="modalForm"><h2>${esc(title)}</h2>${fields.map(fieldHtml).join("")}
-    <div class="actions"><button type="button" id="modalCancel">Cancel</button>
+    <div class="actions"><button type="button" id="modalCancel">${t("cancel")}</button>
     <button type="submit" class="primary">${esc(submitLabel)}</button></div></form></div>`;
   const close=()=>{root.innerHTML="";};
   document.getElementById("modalCancel").onclick=close;
@@ -362,73 +665,73 @@ function confirmDo(msg,fn){ if(confirm(msg)) fn(); }
 /* ============================================================
    5. Tasks — unified model, rendered everywhere
    ============================================================ */
-function taskContext(t){
-  if(t.linkType==="project") return `${projectName(t.projectId)} · ${stageLabel(t.stage)}`;
-  if(t.linkType==="grant") return `${grantName(t.grantId)} · ${stageLabel(t.grantStage)}`;
-  return "Other";
+function taskContext(tk){
+  if(tk.linkType==="project") return `${projectName(tk.projectId)} · ${stageLabel(tk.stage)}`;
+  if(tk.linkType==="grant") return `${grantName(tk.grantId)} · ${stageLabel(tk.grantStage)}`;
+  return t("other");
 }
-function taskHtml(t,compact=false){
+function taskHtml(tk,compact=false){
   if(compact){
-    const today=todayStr(), overdue=t.deadline&&t.deadline<today&&t.status!=="Done";
-    const meta=[taskContext(t),t.priority==="High"?"High":"",
-      (t.status!=="To do"&&t.status!=="Done")?t.status:""].filter(Boolean).join(" · ");
-    return `<div class="task ${t.status==="Done"?"done":""}">
-      <input type="checkbox" data-action="toggle-task" data-id="${t.id}" ${t.status==="Done"?"checked":""}
-        aria-label="Mark ${esc(t.title)} done">
-      <div class="body"><button class="task-title-btn title" data-action="edit-task" data-id="${t.id}"
-        title="Edit task">${t.pinned?"📌 ":""}${esc(t.title)}</button>
-        <div class="small muted meta" title="${esc(meta)}">${esc(meta)}${overdue?' · <span class="chip overdue">Overdue</span>':""}</div>
+    const today=todayStr(), overdue=tk.deadline&&tk.deadline<today&&tk.status!=="Done";
+    const meta=[taskContext(tk),tk.priority==="High"?t("high"):"",
+      (tk.status!=="To do"&&tk.status!=="Done")?stLabel(tk.status):""].filter(Boolean).join(" · ");
+    return `<div class="task ${tk.status==="Done"?"done":""}">
+      <input type="checkbox" data-action="toggle-task" data-id="${tk.id}" ${tk.status==="Done"?"checked":""}
+        aria-label="${esc(t("markDone",{title:tk.title}))}">
+      <div class="body"><button class="task-title-btn title" data-action="edit-task" data-id="${tk.id}"
+        title="${t("editTask")}">${tk.pinned?"📌 ":""}${esc(tk.title)}</button>
+        <div class="small muted meta" title="${esc(meta)}">${esc(meta)}${overdue?' · <span class="chip overdue">${t("overdue")}</span>':""}</div>
       </div></div>`;
   }
-  const today=todayStr(), overdue=t.deadline&&t.deadline<today&&t.status!=="Done";
-  return `<div class="task ${t.status==="Done"?"done":""}">
-    <input type="checkbox" data-action="toggle-task" data-id="${t.id}" ${t.status==="Done"?"checked":""}
-      aria-label="Mark ${esc(t.title)} done">
-    <div class="body"><span class="title">${t.pinned?"📌 ":""}${esc(t.title)}</span>
-      <div class="small muted">${esc(taskContext(t))}
-      ${t.deadline?` · <span class="${overdue?"chip overdue":""}">${overdue?"Overdue · ":""}${fmtDateShort(t.deadline)}</span>`:""}
-      ${t.priority==="High"?' · <span class="chip a2">High</span>':""}
-      ${t.status!=="To do"&&t.status!=="Done"?` · <span class="chip a4">${esc(t.status)}${t.waitingOn?" — "+esc(t.waitingOn):""}</span>`:""}
-      ${t.recurrence&&t.recurrence!=="none"?` · ↻ ${esc(t.recurrence)}`:""}
-      ${t.link?` · <a href="${esc(t.link)}" target="_blank" rel="noopener">link</a>`:""}</div>
-      ${t.notes?`<div class="small">${esc(t.notes)}</div>`:""}</div>
-    <button class="small icon" data-action="pin-task" data-id="${t.id}" aria-label="Pin as next action" title="Pin as next action">📌</button>
-    <button class="small" data-action="edit-task" data-id="${t.id}">Edit</button>
-    <button class="small danger" data-action="delete-task" data-id="${t.id}" aria-label="Delete task">✕</button>
+  const today=todayStr(), overdue=tk.deadline&&tk.deadline<today&&tk.status!=="Done";
+  return `<div class="task ${tk.status==="Done"?"done":""}">
+    <input type="checkbox" data-action="toggle-task" data-id="${tk.id}" ${tk.status==="Done"?"checked":""}
+      aria-label="${esc(t("markDone",{title:tk.title}))}">
+    <div class="body"><span class="title">${tk.pinned?"📌 ":""}${esc(tk.title)}</span>
+      <div class="small muted">${esc(taskContext(tk))}
+      ${tk.deadline?` · <span class="${overdue?"chip overdue":""}">${overdue?t("overdue")+" · ":""}${fmtDateShort(tk.deadline)}</span>`:""}
+      ${tk.priority==="High"?' · <span class="chip a2">'+t("high")+'</span>':""}
+      ${tk.status!=="To do"&&tk.status!=="Done"?` · <span class="chip a4">${esc(stLabel(tk.status))}${tk.waitingOn?" — "+esc(tk.waitingOn):""}</span>`:""}
+      ${tk.recurrence&&tk.recurrence!=="none"?` · ↻ ${esc(t("rec_"+tk.recurrence))}`:""}
+      ${tk.link?` · <a href="${esc(tk.link)}" target="_blank" rel="noopener">${t("link")}</a>`:""}</div>
+      ${tk.notes?`<div class="small">${esc(tk.notes)}</div>`:""}</div>
+    <button class="small icon" data-action="pin-task" data-id="${tk.id}" aria-label="${t("pinNext")}" title="${t("pinNext")}">📌</button>
+    <button class="small" data-action="edit-task" data-id="${tk.id}">${t("edit")}</button>
+    <button class="small danger" data-action="delete-task" data-id="${tk.id}" aria-label="${t("deleteTask")}">✕</button>
   </div>`;
 }
-const taskList = list => list.length?list.map(taskHtml).join(""):'<p class="empty">Nothing here.</p>';
+const taskList = list => list.length?list.map(taskHtml).join(""):'<p class="empty">'+t("nothingHere")+'</p>';
 function sortTasks(list){ return [...list].sort((a,b)=>
   (a.status==="Done")-(b.status==="Done") ||
   (b.pinned-a.pinned) ||
   String(a.deadline||"9999").localeCompare(String(b.deadline||"9999"))); }
 function openTaskForm(existing,preset={}){
-  const t=Object.assign({title:"",notes:"",deadline:"",priority:"Normal",status:"To do",
+  const tk=Object.assign({title:"",notes:"",deadline:"",priority:"Normal",status:"To do",
     waitingOn:"",link:"",recurrence:"none",pinned:false,linkType:"other",
     projectId:"",stage:"experiments",grantId:"",grantStage:"writing"},existing||{},preset);
-  openForm(existing?"Edit task":"New task",[
-    {name:"title",label:"Title",value:t.title,required:true},
-    {name:"linkType",label:"Belongs to",type:"select",value:t.linkType,
-      options:[["other","Other task"],["project","Project"],["grant","Grant"]]},
-    {name:"projectId",label:"Project (if project task)",type:"select",value:t.projectId,
+  openForm(existing?t("editTask"):t("newTask"),[
+    {name:"title",label:t("title"),value:tk.title,required:true},
+    {name:"linkType",label:t("belongsTo"),type:"select",value:tk.linkType,
+      options:[["other",t("otherTask")],["project",t("project")],["grant",t("grant")]]},
+    {name:"projectId",label:t("projectIf"),type:"select",value:tk.projectId,
       options:[["","—"]].concat(activeProjects().map(p=>[p.id,p.title]))},
-    {name:"stage",label:"Project stage",type:"select",value:t.stage,options:PROJECT_STAGES},
-    {name:"grantId",label:"Grant (if grant task)",type:"select",value:t.grantId,
+    {name:"stage",label:t("projectStage"),type:"select",value:tk.stage,options:PROJECT_STAGES.map(([k])=>[k,stageLabel(k)])},
+    {name:"grantId",label:t("grantIf"),type:"select",value:tk.grantId,
       options:[["","—"]].concat(state.grants.map(g=>[g.id,g.title]))},
-    {name:"grantStage",label:"Grant stage",type:"select",value:t.grantStage,options:GRANT_STAGES},
-    {name:"deadline",label:"Deadline",type:"date",value:t.deadline},
-    {name:"priority",label:"Priority",type:"select",value:t.priority,options:PRIORITIES.map(p=>[p,p])},
-    {name:"status",label:"Status",type:"select",value:t.status,options:TASK_STATUSES.map(p=>[p,p])},
-    {name:"waitingOn",label:"Waiting on (person/thing)",value:t.waitingOn},
-    {name:"link",label:"Link",value:t.link,placeholder:"https://…"},
-    {name:"recurrence",label:"Recurrence",type:"select",value:t.recurrence,
-      options:[["none","None"],["daily","Daily"],["weekly","Weekly"],["monthly","Monthly"]]},
-    {name:"pinned",label:"Pin as next action",type:"checkbox",value:t.pinned},
-    {name:"notes",label:"Notes",type:"textarea",value:t.notes}
+    {name:"grantStage",label:t("grantStage"),type:"select",value:tk.grantStage,options:GRANT_STAGES.map(([k])=>[k,stageLabel(k)])},
+    {name:"deadline",label:t("deadline"),type:"date",value:tk.deadline},
+    {name:"priority",label:t("priority"),type:"select",value:tk.priority,options:PRIORITIES.map(p=>[p,prLabel(p)])},
+    {name:"status",label:t("status"),type:"select",value:tk.status,options:TASK_STATUSES.map(p=>[p,stLabel(p)])},
+    {name:"waitingOn",label:t("waitingOn"),value:tk.waitingOn},
+    {name:"link",label:t("linkLabel"),value:tk.link,placeholder:"https://…"},
+    {name:"recurrence",label:t("recurrence"),type:"select",value:tk.recurrence,
+      options:["none","daily","weekly","monthly"].map(r=>[r,t("rec_"+r)])},
+    {name:"pinned",label:t("pinNext"),type:"checkbox",value:tk.pinned},
+    {name:"notes",label:t("notes"),type:"textarea",value:tk.notes}
   ],out=>{
-    if(!out.title){alert("Title is required.");return false;}
-    if(out.linkType==="project"&&!out.projectId){alert("Choose a project, or set “Belongs to” to Other.");return false;}
-    if(out.linkType==="grant"&&!out.grantId){alert("Choose a grant, or set “Belongs to” to Other.");return false;}
+    if(!out.title){alert(t("titleRequired"));return false;}
+    if(out.linkType==="project"&&!out.projectId){alert(t("chooseProject"));return false;}
+    if(out.linkType==="grant"&&!out.grantId){alert(t("chooseGrant"));return false;}
     if(existing){ Object.assign(existing,out);
       if(out.status==="Done"&&!existing.completedAt) existing.completedAt=todayStr();
       if(out.status!=="Done") existing.completedAt=""; }
@@ -455,17 +758,17 @@ function completeTask(t,done){
 function upcomingItems(){
   const today=todayStr(), limit=addDays(today,30), items=[];
   visibleTasks().filter(t=>t.status!=="Done"&&t.deadline>=today&&t.deadline<=limit)
-    .forEach(t=>items.push({date:t.deadline,label:t.title,kind:"Task"}));
+    .forEach(tk=>items.push({date:tk.deadline,label:tk.title,kind:t("kindTask")}));
   state.grants.forEach(g=>{
     if(g.externalDeadline>=today&&g.externalDeadline<=limit)
-      items.push({date:g.externalDeadline,label:g.title+" — external deadline",kind:"Grant"});
+      items.push({date:g.externalDeadline,label:g.title+t("externalDeadlineSuffix"),kind:t("kindGrant")});
     if(g.internalDeadline>=today&&g.internalDeadline<=limit)
-      items.push({date:g.internalDeadline,label:g.title+" — internal deadline",kind:"Grant"});
+      items.push({date:g.internalDeadline,label:g.title+t("internalDeadlineSuffix"),kind:t("kindGrant")});
   });
-  activeProjects().forEach(p=>PROJECT_STAGES.forEach(([k,label])=>{
+  activeProjects().forEach(p=>PROJECT_STAGES.forEach(([k])=>{
     const st=p.stages[k];
     if(st&&st.status!=="Not relevant"&&st.target>=today&&st.target<=limit)
-      items.push({date:st.target,label:`${p.title} · ${label} target`,kind:"Stage"});
+      items.push({date:st.target,label:`${p.title} · ${stageLabel(k)}${t("targetSuffix")}`,kind:t("kindStage")});
   }));
   return items.sort((a,b)=>a.date.localeCompare(b.date));
 }
@@ -483,8 +786,8 @@ function backupBanner(){
   const last=state.meta.lastExport;
   const stale=!last||(Date.now()-new Date(last).getTime()>30*864e5);
   if(!stale) return "";
-  return `<div class="banner">💾 ${last?"Your last backup export was over 30 days ago.":"You haven't exported a backup yet."}
-    Your data lives only in this browser — <button class="small" data-action="export">Export JSON backup</button></div>`;
+  return `<div class="banner">💾 ${last?t("backupStale"):t("backupNever")}
+    ${t("backupBanner")} <button class="small" data-action="export">${t("exportBackup")}</button></div>`;
 }
 function viewDashboard(){
   const today=todayStr();
@@ -501,66 +804,66 @@ function viewDashboard(){
     const tasks=sortTasks(visibleTasks().filter(t=>t.deadline===d));
     const marks=[];
     state.grants.forEach(g=>{
-      if(g.externalDeadline===d)marks.push(`<div class="small mark" title="${esc(g.title)}">🎓 ${esc(g.title)} deadline</div>`);
-      if(g.internalDeadline===d)marks.push(`<div class="small mark" title="${esc(g.title)}">🎓 ${esc(g.title)} internal</div>`);});
-    activeProjects().forEach(p=>PROJECT_STAGES.forEach(([k,label])=>{
+      if(g.externalDeadline===d)marks.push(`<div class="small mark" title="${esc(g.title)}">🎓 ${esc(t("deadlineMark",{title:g.title}))}</div>`);
+      if(g.internalDeadline===d)marks.push(`<div class="small mark" title="${esc(g.title)}">🎓 ${esc(t("internalMark",{title:g.title}))}</div>`);});
+    activeProjects().forEach(p=>PROJECT_STAGES.forEach(([k])=>{
       const st=p.stages[k];
       if(st&&st.status!=="Not relevant"&&st.target===d)
-        marks.push(`<div class="small mark" title="${esc(p.title)} · ${label}">◆ ${esc(p.title)} · ${label}</div>`);}));
+        marks.push(`<div class="small mark" title="${esc(p.title)} · ${stageLabel(k)}">◆ ${esc(p.title)} · ${stageLabel(k)}</div>`);}));
     const dd=new Date(d+"T12:00:00");
     return `<div class="day ${d===today?"today":""}">
-      <h4><span>${dd.toLocaleDateString(LOCALE,{weekday:"short"})} ${fmtDateShort(d)}</span>
+      <h4><span>${dd.toLocaleDateString(locale(),{weekday:"short"})} ${fmtDateShort(d)}</span>
       <button class="small icon" data-action="add-task-day" data-date="${d}"
-        aria-label="Add task due ${fmtDate(d)}">+</button></h4>
+        aria-label="${esc(t("addTaskDue",{date:fmtDate(d)}))}">+</button></h4>
       ${marks.join("")}${tasks.length?tasks.map(t=>taskHtml(t,true)).join(""):'<p class="empty small">—</p>'}</div>`;
   };
-  return `<h1>${new Date().toLocaleDateString(LOCALE,{weekday:"long",month:"long",day:"numeric",year:"numeric"})}</h1>
+  return `<h1>${new Date().toLocaleDateString(locale(),{weekday:"long",month:"long",day:"numeric",year:"numeric"})}</h1>
   ${backupBanner()}
-  ${!activeProjects().length&&!visibleTasks().length?`<div class="card"><h2>Welcome 👋</h2>
-    <p>This is your private research project manager. Everything is stored only in this browser.</p>
-    <div class="row"><button class="primary" data-action="load-demo">Load demo data</button>
-    <button data-action="add-project">Create my first project</button>
-    <button data-action="import">Import a backup</button></div></div>`:""}
-  <div class="card"><h2>Quick add</h2><form id="quickAdd" class="row">
-    <input name="title" class="grow" placeholder="New task…" aria-label="Quick add task title" required>
-    <input name="deadline" type="date" lang="en-US" value="${today}" style="width:auto" aria-label="Quick add deadline">
-    <button class="primary" type="submit">Add</button></form></div>
+  ${!activeProjects().length&&!visibleTasks().length?`<div class="card"><h2>${t("welcome")}</h2>
+    <p>${t("welcomeText")}</p>
+    <div class="row"><button class="primary" data-action="load-demo">${t("loadDemo")}</button>
+    <button data-action="add-project">${t("createFirst")}</button>
+    <button data-action="import">${t("importBackupBtn")}</button></div></div>`:""}
+  <div class="card"><h2>${t("quickAdd")}</h2><form id="quickAdd" class="row">
+    <input name="title" class="grow" placeholder="${t("newTaskPh")}" aria-label="${t("quickAddTitle")}" required>
+    <input name="deadline" type="date" lang="${locale()}" value="${today}" style="width:auto" aria-label="${t("quickAddDeadline")}">
+    <button class="primary" type="submit">${t("add")}</button></form></div>
   <div class="grid cols2">
-    <section class="card"><h2>Today</h2>${taskList(dueToday)}
-      ${pinned.length?`<h3>📌 Pinned next actions</h3>${taskList(pinned)}`:""}</section>
-    <section class="card"><h2>Overdue</h2>${taskList(overdue)}</section>
+    <section class="card"><h2>${t("today")}</h2>${taskList(dueToday)}
+      ${pinned.length?`<h3>${t("pinnedNext")}</h3>${taskList(pinned)}`:""}</section>
+    <section class="card"><h2>${t("overdue")}</h2>${taskList(overdue)}</section>
   </div>
-  <section class="card"><h2>This week</h2><div class="week">${week.map(dayHtml).join("")}</div></section>
+  <section class="card"><h2>${t("thisWeek")}</h2><div class="week">${week.map(dayHtml).join("")}</div></section>
   <div class="grid cols2">
-    <section class="card"><h2>Upcoming deadlines <span class="muted small">(next month)</span></h2>
+    <section class="card"><h2>${t("upcoming")} <span class="muted small">${t("nextMonth")}</span></h2>
       ${upcoming.length?upcoming.map(i=>`<div class="task"><div class="body">
         <span class="chip">${esc(i.kind)}</span> ${esc(i.label)}
         <div class="small muted">${fmtDate(i.date)}</div></div></div>`).join("")
-        :'<p class="empty">No deadlines in the next month.</p>'}</section>
-    <section class="card"><h2>Today's journal</h2>
-      <label for="dashJournal">Notes for today</label>
-      <textarea id="dashJournal" placeholder="Anything about today…">${esc(j.text||"")}</textarea>
-      <p class="small muted">Autosaves. Full prompts in the Journal tab.</p></section>
+        :'<p class="empty">'+t("noDeadlines")+'</p>'}</section>
+    <section class="card"><h2>${t("todaysJournal")}</h2>
+      <label for="dashJournal">${t("notesToday")}</label>
+      <textarea id="dashJournal" placeholder="${t("anythingToday")}">${esc(j.text||"")}</textarea>
+      <p class="small muted">${t("autosavesJournal")}</p></section>
   </div>
   <div class="grid cols3">
-    <section class="card"><h2>Panels</h2>
-      <p>📁 ${activeProjects().length} projects · 🎓 ${state.grants.length} grants<br>
-      ✓ ${doneCount}/${visibleTasks().length} tasks done · 📖 ${state.literature.filter(p=>p.status==="want").length} papers queued</p>
-      <div class="bar" aria-label="Task completion"><i style="width:${visibleTasks().length?Math.round(doneCount/visibleTasks().length*100):0}%"></i></div></section>
-    <section class="card"><div class="row"><h2 class="grow">Progress glance</h2><button class="small" data-action="goto-view" data-view="progress">Full progress</button></div>
+    <section class="card"><h2>${t("panels")}</h2>
+      <p>📁 ${t("projectsCount",{n:activeProjects().length})} · 🎓 ${t("grantsCount",{n:state.grants.length})}<br>
+      ✓ ${t("tasksDone",{done:doneCount,total:visibleTasks().length})} · 📖 ${t("papersQueued",{n:state.literature.filter(p=>p.status==="want").length})}</p>
+      <div class="bar" aria-label="${t("taskCompletion")}"><i style="width:${visibleTasks().length?Math.round(doneCount/visibleTasks().length*100):0}%"></i></div></section>
+    <section class="card"><div class="row"><h2 class="grow">${t("progressGlance")}</h2><button class="small" data-action="goto-view" data-view="progress">${t("fullProgress")}</button></div>
       ${activeProjects().length?activeProjects().map(p=>{
         const rel=PROJECT_STAGES.filter(([k])=>p.stages[k].status!=="Not relevant");
         const done=rel.filter(([k])=>p.stages[k].status==="Done").length;
-        const active=rel.filter(([k])=>p.stages[k].status==="Active").map(([,l])=>l);
-        return `<p class="small"><strong>${esc(p.title)}</strong> — ${done}/${rel.length} stages done
-          ${active.length?`<br><span class="chip a3">Active: ${esc(active.join(", "))}</span>`:""}</p>`;}).join("")
-        :'<p class="empty">No projects yet.</p>'}</section>
-    <section class="card"><div class="row"><h2 class="grow">Reading</h2><button class="small" data-action="goto-view" data-view="literature">Open literature</button></div>
-      <p><strong>${rs.thisMonth}</strong> read this month
-      <span class="muted">(${diff>=0?"+":""}${diff} vs last month's ${rs.lastMonth})</span></p>
+        const active=rel.filter(([k])=>p.stages[k].status==="Active").map(([k])=>stageLabel(k));
+        return `<p class="small"><strong>${esc(p.title)}</strong> — ${t("stagesDone",{done:done,total:rel.length})}
+          ${active.length?`<br><span class="chip a3">${esc(t("activeStages",{list:active.join(", ")}))}</span>`:""}</p>`;}).join("")
+        :'<p class="empty">'+t("noProjects")+'</p>'}</section>
+    <section class="card"><div class="row"><h2 class="grow">${t("reading")}</h2><button class="small" data-action="goto-view" data-view="literature">${t("openLiterature")}</button></div>
+      <p><strong>${rs.thisMonth}</strong> ${t("readThisMonth")}
+      <span class="muted">${t("vsLastMonth",{diff:(diff>=0?"+":"")+diff,last:rs.lastMonth})}</span></p>
       ${rs.recent.length?rs.recent.map(p=>`<div class="small">📄 ${esc(p.title)}
         <span class="muted">${fmtDateShort(p.finishedDate)}</span></div>`).join("")
-        :'<p class="empty">No finished papers yet.</p>'}</section>
+        :'<p class="empty">'+t("noFinished")+'</p>'}</section>
   </div>`;
 }
 
@@ -569,12 +872,12 @@ function viewDashboard(){
    ============================================================ */
 function stageMatrix(){
   if(!activeProjects().length) return "";
-  return `<section class="card"><h2>Stage matrix</h2><div style="overflow:auto">
-  <table class="matrix"><thead><tr><th>Project</th>${PROJECT_STAGES.map(([,l])=>`<th>${l}</th>`).join("")}</tr></thead>
+  return `<section class="card"><h2>${t("stageMatrix")}</h2><div style="overflow:auto">
+  <table class="matrix"><thead><tr><th>${t("project")}</th>${PROJECT_STAGES.map(([k])=>`<th>${stageLabel(k)}</th>`).join("")}</tr></thead>
   <tbody>${activeProjects().map(p=>`<tr><td><button class="jump-link" data-action="jump-project" data-id="${p.id}">${esc(p.title)}</button></td>
     ${PROJECT_STAGES.map(([k])=>{const st=p.stages[k];
       const icon={"Done":"✓","Active":"●","Not relevant":"—","Not started":"○"}[st.status]||"○";
-      return `<td class="${st.status==="Not relevant"?"nr":""}">${icon} ${esc(st.status)}
+      return `<td class="${st.status==="Not relevant"?"nr":""}">${icon} ${esc(stLabel(st.status))}
         ${st.target&&st.status!=="Not relevant"?`<br><span class="muted">${fmtDateShort(st.target)}</span>`:""}</td>`;}).join("")}
     </tr>`).join("")}</tbody></table></div></section>`;
 }
@@ -582,42 +885,42 @@ function viewProjects(){
   const cards=activeProjects().map(p=>{
     const pinned=state.tasks.filter(t=>t.pinned&&t.linkType==="project"&&t.projectId===p.id&&t.status!=="Done");
     return `<section class="card jump-target" id="project-${p.id}"><div class="row"><h2 class="grow">${esc(p.title)}</h2>
-      <span class="chip">${esc(p.status||"Active")}</span>
-      <button class="small" data-action="edit-project" data-id="${p.id}">Edit</button>
-      <button class="small" data-action="archive-project" data-id="${p.id}">Archive</button>
-      <button class="small danger" data-action="delete-project" data-id="${p.id}">Delete</button></div>
+      <span class="chip">${esc(stLabel(p.status||"Active"))}</span>
+      <button class="small" data-action="edit-project" data-id="${p.id}">${t("edit")}</button>
+      <button class="small" data-action="archive-project" data-id="${p.id}">${t("archive")}</button>
+      <button class="small danger" data-action="delete-project" data-id="${p.id}">${t("delete")}</button></div>
       ${p.about?`<p>${esc(p.about)}</p>`:""}
-      <p class="small muted">${[p.funding&&"Funding: "+p.funding,p.journal&&"Journal: "+p.journal,
-        p.collaborators&&"With: "+p.collaborators].filter(Boolean).map(esc).join(" · ")}
+      <p class="small muted">${[p.funding&&t("funding",{v:p.funding}),p.journal&&t("journalLabel",{v:p.journal}),
+        p.collaborators&&t("withLabel",{v:p.collaborators})].filter(Boolean).map(esc).join(" · ")}
         ${(p.tags||"").split(",").filter(x=>x.trim()).map(x=>`<span class="chip a5">${esc(x.trim())}</span>`).join(" ")}</p>
-      ${pinned.length?`<h3>📌 Next action</h3>${taskList(sortTasks(pinned))}`:""}
-      ${PROJECT_STAGES.map(([k,label])=>{const st=p.stages[k];
+      ${pinned.length?`<h3>${t("nextAction")}</h3>${taskList(sortTasks(pinned))}`:""}
+      ${PROJECT_STAGES.map(([k])=>{const st=p.stages[k];
         const tasks=sortTasks(state.tasks.filter(t=>t.linkType==="project"&&t.projectId===p.id&&t.stage===k));
         return `<div class="stage ${st.status==="Not relevant"?"nr":""}">
-        <div class="row"><strong class="grow">${label}</strong>
-          <span class="chip ${st.status==="Active"?"a3":st.status==="Done"?"a4":""}">${esc(st.status)}</span>
-          ${st.target?`<span class="small muted">target ${fmtDate(st.target)}</span>`:""}
-          <button class="small" data-action="edit-stage" data-project="${p.id}" data-stage="${k}">Stage…</button>
-          <button class="small" data-action="add-task" data-linktype="project" data-project="${p.id}" data-stage="${k}">+ Task</button></div>
+        <div class="row"><strong class="grow">${stageLabel(k)}</strong>
+          <span class="chip ${st.status==="Active"?"a3":st.status==="Done"?"a4":""}">${esc(stLabel(st.status))}</span>
+          ${st.target?`<span class="small muted">${t("targetDate",{date:fmtDate(st.target)})}</span>`:""}
+          <button class="small" data-action="edit-stage" data-project="${p.id}" data-stage="${k}">${t("stageBtn")}</button>
+          <button class="small" data-action="add-task" data-linktype="project" data-project="${p.id}" data-stage="${k}">${t("addTaskBtn")}</button></div>
         ${st.notes?`<p class="small">${esc(st.notes)}</p>`:""}
         ${tasks.length?taskList(tasks):""}</div>`;}).join("")}
     </section>`;}).join("");
-  return `<div class="row"><h1 class="grow">Projects</h1>
-    <button class="primary" data-action="add-project">+ New project</button></div>
-    ${stageMatrix()}${cards||'<div class="card"><p class="empty">No projects yet.</p></div>'}`;
+  return `<div class="row"><h1 class="grow">${t("nav_projects")}</h1>
+    <button class="primary" data-action="add-project">${t("newProject")}</button></div>
+    ${stageMatrix()}${cards||'<div class="card"><p class="empty">'+t("noProjects")+'</p></div>'}`;
 }
 function openProjectForm(existing){
   const p=existing||{title:"",about:"",funding:"",journal:"",collaborators:"",tags:"",status:"Active"};
-  openForm(existing?"Edit project":"New project",[
-    {name:"title",label:"Project title",value:p.title,required:true},
-    {name:"about",label:"What is it about?",type:"textarea",value:p.about},
-    {name:"funding",label:"Funding support",value:p.funding},
-    {name:"journal",label:"Target / submitted journal",value:p.journal},
-    {name:"collaborators",label:"Collaborators",value:p.collaborators},
-    {name:"tags",label:"Theme tags (comma-separated)",value:p.tags,placeholder:"multiomics, resilience"},
-    {name:"status",label:"Project status",type:"select",value:p.status,
-      options:["Active","Paused","Completed"].map(x=>[x,x])}
-  ],out=>{ if(!out.title){alert("Title is required.");return false;}
+  openForm(existing?t("editProject"):t("newProject").replace("+ ",""),[
+    {name:"title",label:t("projectTitle"),value:p.title,required:true},
+    {name:"about",label:t("whatAbout"),type:"textarea",value:p.about},
+    {name:"funding",label:t("fundingSupport"),value:p.funding},
+    {name:"journal",label:t("targetJournal"),value:p.journal},
+    {name:"collaborators",label:t("collaborators"),value:p.collaborators},
+    {name:"tags",label:t("themeTags"),value:p.tags,placeholder:t("tagsPh")},
+    {name:"status",label:t("projectStatus"),type:"select",value:p.status,
+      options:["Active","Paused","Completed"].map(x=>[x,stLabel(x)])}
+  ],out=>{ if(!out.title){alert(t("titleRequired"));return false;}
     if(existing)Object.assign(existing,out);
     else state.projects.push(Object.assign({id:uid(),stages:emptyStages(PROJECT_STAGES)},out));
     save();render(); });
@@ -625,9 +928,9 @@ function openProjectForm(existing){
 function openStageForm(project,stageKey){
   const st=project.stages[stageKey];
   openForm(`${project.title} · ${stageLabel(stageKey)}`,[
-    {name:"status",label:"Stage status",type:"select",value:st.status,options:STAGE_STATUSES.map(x=>[x,x])},
-    {name:"target",label:"Target date",type:"date",value:st.target},
-    {name:"notes",label:"Notes",type:"textarea",value:st.notes}
+    {name:"status",label:t("stageStatus"),type:"select",value:st.status,options:STAGE_STATUSES.map(x=>[x,stLabel(x)])},
+    {name:"target",label:t("targetDateLabel"),type:"date",value:st.target},
+    {name:"notes",label:t("notes"),type:"textarea",value:st.notes}
   ],out=>{Object.assign(st,out);save();render();});
 }
 
@@ -635,57 +938,57 @@ function openStageForm(project,stageKey){
    8. Grants view
    ============================================================ */
 function viewGrants(){
-  const pipeline=`<section class="card"><h2>Pipeline</h2><div class="pipeline">
-    ${GRANT_PIPELINE.map(s=>`<div class="pipe-col"><strong>${s}</strong>
+  const pipeline=`<section class="card"><h2>${t("pipeline")}</h2><div class="pipeline">
+    ${GRANT_PIPELINE.map(s=>`<div class="pipe-col"><strong>${stLabel(s)}</strong>
       <div class="muted small">${state.grants.filter(g=>g.status===s).length}</div>
       ${state.grants.filter(g=>g.status===s).map(g=>`<div class="small">🎓 ${esc(g.title)}</div>`).join("")}
       </div>`).join("")}</div></section>`;
   const cards=state.grants.map(g=>{
     const pinned=state.tasks.filter(t=>t.pinned&&t.linkType==="grant"&&t.grantId===g.id&&t.status!=="Done");
     return `<section class="card"><div class="row"><h2 class="grow">${esc(g.title)}</h2>
-      <span class="chip a2">${esc(g.status)}</span>
-      <button class="small" data-action="edit-grant" data-id="${g.id}">Edit</button>
-      <button class="small danger" data-action="delete-grant" data-id="${g.id}">Delete</button></div>
+      <span class="chip a2">${esc(stLabel(g.status))}</span>
+      <button class="small" data-action="edit-grant" data-id="${g.id}">${t("edit")}</button>
+      <button class="small danger" data-action="delete-grant" data-id="${g.id}">${t("delete")}</button></div>
       <p class="small muted">${[g.funder,g.amount].filter(Boolean).map(esc).join(" · ")}
-      ${g.externalDeadline?` · External: <strong>${fmtDate(g.externalDeadline)}</strong>`:""}
-      ${g.internalDeadline?` · Internal: ${fmtDate(g.internalDeadline)}`:""}
-      ${g.link?` · <a href="${esc(g.link)}" target="_blank" rel="noopener">program page</a>`:""}</p>
+      ${g.externalDeadline?` · ${t("external")} <strong>${fmtDate(g.externalDeadline)}</strong>`:""}
+      ${g.internalDeadline?` · ${t("internal")} ${fmtDate(g.internalDeadline)}`:""}
+      ${g.link?` · <a href="${esc(g.link)}" target="_blank" rel="noopener">${t("programPage")}</a>`:""}</p>
       ${g.notes?`<p>${esc(g.notes)}</p>`:""}
-      ${pinned.length?`<h3>📌 Next action</h3>${taskList(sortTasks(pinned))}`:""}
-      <h3>Eligibility checklist</h3>
+      ${pinned.length?`<h3>${t("nextAction")}</h3>${taskList(sortTasks(pinned))}`:""}
+      <h3>${t("eligibility")}</h3>
       ${g.conditions.map((c,i)=>`<div class="row"><label style="margin:0">
         <input type="checkbox" data-action="toggle-condition" data-grant="${g.id}" data-index="${i}"
         ${c.done?"checked":""} style="width:auto"> ${esc(c.text)}</label>
         <button class="small danger icon" data-action="delete-condition" data-grant="${g.id}" data-index="${i}"
-        aria-label="Delete condition">✕</button></div>`).join("")||'<p class="empty">No conditions yet.</p>'}
+        aria-label="${t("deleteCondition")}">✕</button></div>`).join("")||'<p class="empty">'+t("noConditions")+'</p>'}
       <form class="row cond-add" data-grant="${g.id}" style="margin-top:.5rem">
-        <input name="text" class="grow" placeholder="Add eligibility condition…" aria-label="New eligibility condition" required>
-        <button class="small" type="submit">Add</button></form>
-      ${GRANT_STAGES.map(([k,label])=>{const st=g.stages[k];
+        <input name="text" class="grow" placeholder="${t("addConditionPh")}" aria-label="${t("newCondition")}" required>
+        <button class="small" type="submit">${t("add")}</button></form>
+      ${GRANT_STAGES.map(([k])=>{const st=g.stages[k];
         const tasks=sortTasks(state.tasks.filter(t=>t.linkType==="grant"&&t.grantId===g.id&&t.grantStage===k));
-        return `<div class="stage"><div class="row"><strong class="grow">${label}</strong>
-          ${st.target?`<span class="small muted">target ${fmtDate(st.target)}</span>`:""}
-          <button class="small" data-action="edit-grant-stage" data-grant="${g.id}" data-stage="${k}">Stage…</button>
-          <button class="small" data-action="add-task" data-linktype="grant" data-grant="${g.id}" data-stage="${k}">+ Task</button></div>
+        return `<div class="stage"><div class="row"><strong class="grow">${stageLabel(k)}</strong>
+          ${st.target?`<span class="small muted">${t("targetDate",{date:fmtDate(st.target)})}</span>`:""}
+          <button class="small" data-action="edit-grant-stage" data-grant="${g.id}" data-stage="${k}">${t("stageBtn")}</button>
+          <button class="small" data-action="add-task" data-linktype="grant" data-grant="${g.id}" data-stage="${k}">${t("addTaskBtn")}</button></div>
           ${st.notes?`<p class="small">${esc(st.notes)}</p>`:""}${tasks.length?taskList(tasks):""}</div>`;}).join("")}
     </section>`;}).join("");
-  return `<div class="row"><h1 class="grow">Grants</h1>
-    <button class="primary" data-action="add-grant">+ New grant</button></div>
-    ${pipeline}${cards||'<div class="card"><p class="empty">No grants yet.</p></div>'}`;
+  return `<div class="row"><h1 class="grow">${t("nav_grants")}</h1>
+    <button class="primary" data-action="add-grant">${t("newGrant")}</button></div>
+    ${pipeline}${cards||'<div class="card"><p class="empty">'+t("noGrants")+'</p></div>'}`;
 }
 function openGrantForm(existing){
   const g=existing||{title:"",funder:"",amount:"",externalDeadline:"",internalDeadline:"",
     link:"",notes:"",status:"Candidate"};
-  openForm(existing?"Edit grant":"New grant",[
-    {name:"title",label:"Title / program",value:g.title,required:true},
-    {name:"funder",label:"Funder",value:g.funder},
-    {name:"amount",label:"Amount",value:g.amount,placeholder:"$80,000 / 1 year"},
-    {name:"status",label:"Pipeline status",type:"select",value:g.status,options:GRANT_PIPELINE.map(x=>[x,x])},
-    {name:"externalDeadline",label:"External deadline",type:"date",value:g.externalDeadline},
-    {name:"internalDeadline",label:"Internal deadline",type:"date",value:g.internalDeadline},
-    {name:"link",label:"Program link",value:g.link,placeholder:"https://…"},
-    {name:"notes",label:"Notes",type:"textarea",value:g.notes}
-  ],out=>{ if(!out.title){alert("Title is required.");return false;}
+  openForm(existing?t("editGrant"):t("newGrant").replace("+ ",""),[
+    {name:"title",label:t("titleProgram"),value:g.title,required:true},
+    {name:"funder",label:t("funder"),value:g.funder},
+    {name:"amount",label:t("amount"),value:g.amount,placeholder:t("amountPh")},
+    {name:"status",label:t("pipelineStatus"),type:"select",value:g.status,options:GRANT_PIPELINE.map(x=>[x,stLabel(x)])},
+    {name:"externalDeadline",label:t("externalDeadline"),type:"date",value:g.externalDeadline},
+    {name:"internalDeadline",label:t("internalDeadline"),type:"date",value:g.internalDeadline},
+    {name:"link",label:t("programLink"),value:g.link,placeholder:"https://…"},
+    {name:"notes",label:t("notes"),type:"textarea",value:g.notes}
+  ],out=>{ if(!out.title){alert(t("titleRequired"));return false;}
     if(existing)Object.assign(existing,out);
     else state.grants.push(Object.assign({id:uid(),conditions:[],stages:emptyStages(GRANT_STAGES)},out));
     save();render(); });
@@ -700,12 +1003,12 @@ function viewOther(){
   if(otherFilter==="open")list=list.filter(t=>t.status!=="Done");
   if(otherFilter==="done")list=list.filter(t=>t.status==="Done");
   if(otherSearch)list=list.filter(t=>(t.title+" "+t.notes).toLowerCase().includes(otherSearch.toLowerCase()));
-  return `<div class="row"><h1 class="grow">Other Tasks</h1>
-    <button class="primary" data-action="add-task" data-linktype="other">+ New task</button></div>
+  return `<div class="row"><h1 class="grow">${t("nav_other")}</h1>
+    <button class="primary" data-action="add-task" data-linktype="other">+ ${t("newTask")}</button></div>
   <section class="card"><div class="row">
-    <input id="otherSearch" class="grow" placeholder="Search…" value="${esc(otherSearch)}" aria-label="Search other tasks">
-    <select id="otherFilter" style="width:auto" aria-label="Filter other tasks">
-      ${[["open","Open"],["done","Done"],["all","All"]].map(([v,l])=>
+    <input id="otherSearch" class="grow" placeholder="${t("searchPh")}" value="${esc(otherSearch)}" aria-label="${t("searchOther")}">
+    <select id="otherFilter" style="width:auto" aria-label="${t("filterOther")}">
+      ${[["open",t("filterOpen")],["done",stLabel("Done")],["all",t("filterAll")]].map(([v,l])=>
         `<option value="${v}" ${otherFilter===v?"selected":""}>${l}</option>`).join("")}</select></div>
     ${taskList(sortTasks(list))}</section>`;
 }
@@ -719,24 +1022,24 @@ function viewJournal(){
   const dates=Object.keys(state.journal).sort().reverse()
     .filter(d=>{const x=state.journal[d];
       return !journalSearch||JSON.stringify(x).toLowerCase().includes(journalSearch.toLowerCase());});
-  return `<h1>Daily Journal</h1>
+  return `<h1>${t("dailyJournal")}</h1>
   <section class="card"><div class="row">
-    <input type="date" lang="en-US" id="journalDate" value="${journalDate}" style="width:auto" aria-label="Journal date">
+    <input type="date" lang="${locale()}" id="journalDate" value="${journalDate}" style="width:auto" aria-label="${t("journalDate")}">
     <strong>${fmtDate(journalDate)}</strong></div>
-    <label for="jText">Journal</label><textarea id="jText" data-jfield="text"
-      placeholder="Anything about today…">${esc(e.text)}</textarea>
+    <label for="jText">${t("journal")}</label><textarea id="jText" data-jfield="text"
+      placeholder="${t("anythingToday")}">${esc(e.text)}</textarea>
     <div class="grid cols3">
-      <div><label for="jDone">Done today</label><textarea id="jDone" data-jfield="done">${esc(e.done)}</textarea></div>
-      <div><label for="jBlocked">Blocked by</label><textarea id="jBlocked" data-jfield="blocked">${esc(e.blocked)}</textarea></div>
-      <div><label for="jTomorrow">Tomorrow's focus</label><textarea id="jTomorrow" data-jfield="tomorrow">${esc(e.tomorrow)}</textarea></div>
-    </div><p class="small muted">Autosaves as you type.</p></section>
-  <section class="card"><h2>Past entries</h2>
-    <input id="journalSearch" placeholder="Search journal…" value="${esc(journalSearch)}" aria-label="Search journal">
+      <div><label for="jDone">${t("doneToday")}</label><textarea id="jDone" data-jfield="done">${esc(e.done)}</textarea></div>
+      <div><label for="jBlocked">${t("blockedBy")}</label><textarea id="jBlocked" data-jfield="blocked">${esc(e.blocked)}</textarea></div>
+      <div><label for="jTomorrow">${t("tomorrowFocus")}</label><textarea id="jTomorrow" data-jfield="tomorrow">${esc(e.tomorrow)}</textarea></div>
+    </div><p class="small muted">${t("autosavesType")}</p></section>
+  <section class="card"><h2>${t("pastEntries")}</h2>
+    <input id="journalSearch" placeholder="${t("searchJournalPh")}" value="${esc(journalSearch)}" aria-label="${t("searchJournal")}">
     ${dates.length?dates.map(d=>{const x=state.journal[d];
       return `<div class="task"><div class="body"><button class="small" data-action="open-journal" data-date="${d}">${fmtDate(d)}</button>
       <div class="small">${esc((x.text||x.done||"").slice(0,160))}</div></div>
-      <button class="small danger" data-action="delete-journal" data-date="${d}">Delete</button></div>`;}).join("")
-      :'<p class="empty">No entries yet.</p>'}</section>`;
+      <button class="small danger" data-action="delete-journal" data-date="${d}">${t("delete")}</button></div>`;}).join("")
+      :'<p class="empty">'+t("noEntries")+'</p>'}</section>`;
 }
 
 /* ============================================================
@@ -748,13 +1051,13 @@ function paperHtml(p){
   return `<div class="task"><div class="body"><strong>${esc(p.title)}</strong>
     <div class="small muted">${[p.authors,p.journal,p.date&&fmtDate(p.date)].filter(Boolean).map(esc).join(" · ")}
     ${p.doi?` · DOI: ${esc(p.doi)}`:""}${p.pmid?` · PMID: ${esc(p.pmid)}`:""}
-    ${p.link?` · <a href="${esc(p.link)}" target="_blank" rel="noopener">open</a>`:""}</div>
+    ${p.link?` · <a href="${esc(p.link)}" target="_blank" rel="noopener">${t("open")}</a>`:""}</div>
     ${p.summary?`<div class="small">${esc(p.summary.slice(0,300))}${p.summary.length>300?"…":""}</div>`:""}
     ${p.note?`<div class="small">📝 ${esc(p.note)}</div>`:""}
-    ${p.status==="read"?`<div class="small muted">Finished ${fmtDate(p.finishedDate)}</div>`:""}</div>
-    ${p.status==="want"?`<button class="small" data-action="mark-read" data-id="${p.id}">Mark read</button>`:""}
-    <button class="small" data-action="edit-paper" data-id="${p.id}">Edit</button>
-    <button class="small danger" data-action="delete-paper" data-id="${p.id}" aria-label="Delete paper">✕</button></div>`;
+    ${p.status==="read"?`<div class="small muted">${t("finishedOn",{date:fmtDate(p.finishedDate)})}</div>`:""}</div>
+    ${p.status==="want"?`<button class="small" data-action="mark-read" data-id="${p.id}">${t("markRead")}</button>`:""}
+    <button class="small" data-action="edit-paper" data-id="${p.id}">${t("edit")}</button>
+    <button class="small danger" data-action="delete-paper" data-id="${p.id}" aria-label="${t("deletePaper")}">✕</button></div>`;
 }
 function viewLiterature(){
   const rs=readingStats(), diff=rs.thisMonth-rs.lastMonth;
@@ -762,49 +1065,46 @@ function viewLiterature(){
   const want=state.literature.filter(p=>p.status==="want");
   const sug=state.suggestions.month===todayStr().slice(0,7)
     ? state.suggestions.ids.map(id=>byId(state.literature,id)).filter(p=>p&&p.status==="want") : [];
-  return `<div class="row"><h1 class="grow">Literature</h1>
-    <button class="primary" data-action="add-paper">+ Add paper</button></div>
+  return `<div class="row"><h1 class="grow">${t("nav_literature")}</h1>
+    <button class="primary" data-action="add-paper">${t("addPaper")}</button></div>
   <div class="lit-jumps">
-    <button class="lit-jump" data-action="jump-section" data-target="lit-read"><strong>${readInMonth.length}</strong>Read in ${monthLabel(litMonth)}</button>
-    <button class="lit-jump" data-action="jump-section" data-target="lit-want"><strong>${want.length}</strong>Want to read</button>
-    <button class="lit-jump" data-action="jump-section" data-target="lit-picks"><strong>${sug.length}</strong>${monthLabel(todayStr().slice(0,7))} picks</button>
+    <button class="lit-jump" data-action="jump-section" data-target="lit-read"><strong>${readInMonth.length}</strong>${t("readInMonth",{month:monthLabel(litMonth)})}</button>
+    <button class="lit-jump" data-action="jump-section" data-target="lit-want"><strong>${want.length}</strong>${t("wantToRead")}</button>
+    <button class="lit-jump" data-action="jump-section" data-target="lit-picks"><strong>${sug.length}</strong>${t("monthPicks",{month:monthLabel(todayStr().slice(0,7))})}</button>
   </div>
-  <section class="card"><h2>Look up a paper</h2>
+  <section class="card"><h2>${t("lookupPaper")}</h2>
     <form id="lookupForm" class="row"><input name="q" class="grow"
-      placeholder="Paste a DOI, PMID, or exact title…" aria-label="DOI, PMID, or title lookup" required>
-      <button class="primary" type="submit">Look up</button></form>
-    <p class="small muted">🔒 Privacy: lookup sends only this DOI/PMID/title to Europe PMC/Crossref —
-    nothing else from this tool leaves your browser. For unpublished or sensitive titles, add manually instead.
-    Offline? Manual entry works too.</p>
+      placeholder="${t("lookupPh")}" aria-label="${t("lookupAria")}" required>
+      <button class="primary" type="submit">${t("lookUp")}</button></form>
+    <p class="small muted">${t("lookupPrivacy")}</p>
     <p id="lookupMsg" class="small" role="status"></p></section>
-  <section class="card jump-target" id="lit-picks"><h2>This month's suggestions</h2>
-    <p class="small muted">Five random picks from your own want-to-read queue.</p>
-    ${sug.length?sug.map(paperHtml).join(""):'<p class="empty">No suggestions drawn yet this month.</p>'}
-    <button data-action="draw-suggestions" ${want.length?"":"disabled"}>🎲 Draw 5 from want-to-read</button></section>
-  <section class="card jump-target" id="lit-want"><h2>Want to read (${want.length})</h2>
-    ${want.length?want.map(paperHtml).join(""):'<p class="empty">Queue is empty.</p>'}</section>
-  <section class="card jump-target" id="lit-read"><div class="row"><h2 class="grow">Read in
-    <input type="month" lang="en-US" id="litMonth" value="${litMonth}" style="width:auto" aria-label="Literature month"></h2></div>
-    <p class="small muted">${monthLabel(litMonth)} · ${rs.thisMonth} read this month
-      (${diff>=0?"+":""}${diff} vs last month)</p>
-    ${readInMonth.length?readInMonth.map(paperHtml).join(""):'<p class="empty">Nothing finished this month.</p>'}</section>`;
+  <section class="card jump-target" id="lit-picks"><h2>${t("suggestions")}</h2>
+    <p class="small muted">${t("suggestionsNote")}</p>
+    ${sug.length?sug.map(paperHtml).join(""):'<p class="empty">'+t("noSuggestions")+'</p>'}
+    <button data-action="draw-suggestions" ${want.length?"":"disabled"}>${t("draw5")}</button></section>
+  <section class="card jump-target" id="lit-want"><h2>${t("wantToReadCount",{n:want.length})}</h2>
+    ${want.length?want.map(paperHtml).join(""):'<p class="empty">'+t("queueEmpty")+'</p>'}</section>
+  <section class="card jump-target" id="lit-read"><div class="row"><h2 class="grow">${t("readIn")}
+    <input type="month" lang="${locale()}" id="litMonth" value="${litMonth}" style="width:auto" aria-label="${t("litMonthAria")}"></h2></div>
+    <p class="small muted">${t("readThisMonthLine",{month:monthLabel(litMonth),n:rs.thisMonth,diff:(diff>=0?"+":"")+diff})}</p>
+    ${readInMonth.length?readInMonth.map(paperHtml).join(""):'<p class="empty">'+t("nothingFinishedMonth")+'</p>'}</section>`;
 }
 function openPaperForm(existing,prefill={}){
   const p=Object.assign({title:"",authors:"",journal:"",date:"",doi:"",pmid:"",link:"",
     summary:"",status:"want",finishedDate:"",note:""},existing||{},prefill);
-  openForm(existing?"Edit paper":"Add paper",[
-    {name:"title",label:"Title",value:p.title,required:true},
-    {name:"authors",label:"Authors",value:p.authors},
-    {name:"journal",label:"Journal",value:p.journal},
-    {name:"date",label:"Publication date",type:"date",value:p.date},
+  openForm(existing?t("editPaper"):t("addPaper").replace("+ ",""),[
+    {name:"title",label:t("title"),value:p.title,required:true},
+    {name:"authors",label:t("authors"),value:p.authors},
+    {name:"journal",label:t("journalField"),value:p.journal},
+    {name:"date",label:t("pubDate"),type:"date",value:p.date},
     {name:"doi",label:"DOI",value:p.doi},{name:"pmid",label:"PMID",value:p.pmid},
-    {name:"link",label:"Link",value:p.link,placeholder:"https://…"},
-    {name:"status",label:"Status",type:"select",value:p.status,
-      options:[["want","Want to read"],["read","Read"]]},
-    {name:"finishedDate",label:"Finished reading",type:"date",value:p.finishedDate},
-    {name:"summary",label:"Abstract / summary",type:"textarea",value:p.summary},
-    {name:"note",label:"My note",type:"textarea",value:p.note}
-  ],out=>{ if(!out.title){alert("Title is required.");return false;}
+    {name:"link",label:t("linkLabel"),value:p.link,placeholder:"https://…"},
+    {name:"status",label:t("status"),type:"select",value:p.status,
+      options:[["want",t("wantStatus")],["read",t("readStatus")]]},
+    {name:"finishedDate",label:t("finishedReading"),type:"date",value:p.finishedDate},
+    {name:"summary",label:t("abstractSummary"),type:"textarea",value:p.summary},
+    {name:"note",label:t("myNote"),type:"textarea",value:p.note}
+  ],out=>{ if(!out.title){alert(t("titleRequired"));return false;}
     if(out.status==="read"&&!out.finishedDate)out.finishedDate=todayStr();
     if(existing)Object.assign(existing,out);
     else state.literature.push(Object.assign({id:uid()},out));
@@ -849,36 +1149,35 @@ function viewProgress(){
   const doneWeek=done.filter(t=>t.completedAt>=weekAgo);
   const overdue=visibleTasks().filter(t=>t.status!=="Done"&&t.deadline&&t.deadline<today);
   const atRisk=visibleTasks().filter(t=>["Waiting","Blocked"].includes(t.status));
-  const workload=PROJECT_STAGES.map(([k,label])=>({label,
+  const workload=PROJECT_STAGES.map(([k])=>({label:stageLabel(k),
     n:visibleTasks().filter(t=>t.linkType==="project"&&t.stage===k&&t.status!=="Done").length}));
   const maxW=Math.max(1,...workload.map(w=>w.n));
-  return `<h1>Progress</h1>
+  return `<h1>${t("progress")}</h1>
   <div class="grid cols3">
-    <section class="card"><h2>Tasks</h2><p><strong>${done.length}/${visibleTasks().length}</strong> done</p>
+    <section class="card"><h2>${t("tasks")}</h2><p><strong>${done.length}/${visibleTasks().length}</strong> ${t("doneWord")}</p>
       <div class="bar"><i style="width:${visibleTasks().length?Math.round(done.length/visibleTasks().length*100):0}%"></i></div>
-      <p class="small muted">${doneWeek.length} completed in the last 7 days</p></section>
-    <section class="card"><h2>Overdue (${overdue.length})</h2>${taskList(sortTasks(overdue))}</section>
-    <section class="card"><h2>Waiting / blocked (${atRisk.length})</h2>${taskList(sortTasks(atRisk))}</section>
+      <p class="small muted">${t("completed7",{n:doneWeek.length})}</p></section>
+    <section class="card"><h2>${t("overdueCount",{n:overdue.length})}</h2>${taskList(sortTasks(overdue))}</section>
+    <section class="card"><h2>${t("waitingBlocked",{n:atRisk.length})}</h2>${taskList(sortTasks(atRisk))}</section>
   </div>
   ${stageMatrix()}
   <div class="grid cols2">
-    <section class="card"><h2>Grants pipeline</h2>
-      ${GRANT_PIPELINE.map(s=>`<p class="small"><span class="chip">${s}</span>
+    <section class="card"><h2>${t("grantsPipeline")}</h2>
+      ${GRANT_PIPELINE.map(s=>`<p class="small"><span class="chip">${stLabel(s)}</span>
         ${state.grants.filter(g=>g.status===s).length}</p>`).join("")}</section>
-    <section class="card"><h2>Open workload by stage</h2>
+    <section class="card"><h2>${t("workloadByStage")}</h2>
       ${workload.map(w=>`<p class="small">${w.label} — ${w.n}</p>
         <div class="bar"><i style="width:${Math.round(w.n/maxW*100)}%"></i></div>`).join("")}</section>
   </div>
-  <section class="card"><h2>Per-project completion</h2>
+  <section class="card"><h2>${t("perProject")}</h2>
     ${activeProjects().length?activeProjects().map(p=>{
       const rel=PROJECT_STAGES.filter(([k])=>p.stages[k].status!=="Not relevant");
       const d=rel.filter(([k])=>p.stages[k].status==="Done").length;
       const tasks=state.tasks.filter(t=>t.linkType==="project"&&t.projectId===p.id);
       const td=tasks.filter(t=>t.status==="Done").length;
-      return `<p class="small"><strong>${esc(p.title)}</strong> — stages ${d}/${rel.length},
-        tasks ${td}/${tasks.length}</p>
+      return `<p class="small"><strong>${esc(p.title)}</strong> — ${t("stagesTasksLine",{d:d,total:rel.length,td:td,tt:tasks.length})}</p>
         <div class="bar"><i style="width:${rel.length?Math.round(d/rel.length*100):0}%"></i></div>`;}).join("")
-      :'<p class="empty">No projects yet.</p>'}</section>`;
+      :'<p class="empty">'+t("noProjects")+'</p>'}</section>`;
 }
 
 
@@ -888,10 +1187,10 @@ function viewProgress(){
 let archiveSearch="", archiveSort="newest";
 function openArchiveForm(project){
   const openCount=state.tasks.filter(t=>t.linkType==="project"&&t.projectId===project.id&&t.status!=="Done").length;
-  openForm(`Archive “${project.title}”`,[
-    {name:"completedDate",label:"Completed date",type:"date",value:project.completedDate||todayStr()},
-    {name:"completionNote",label:"Completion note / outcome (optional)",type:"textarea",value:project.completionNote||"",
-     placeholder:"e.g. Published in …, DOI …; data released at …"}
+  openForm(t("archiveTitle",{title:project.title}),[
+    {name:"completedDate",label:t("completedDate"),type:"date",value:project.completedDate||todayStr()},
+    {name:"completionNote",label:t("completionNote"),type:"textarea",value:project.completionNote||"",
+     placeholder:t("completionPh")}
   ],out=>{
     if(!isArchived(project)){ project.preArchiveStatus=project.status||"Active";
       project.archivedOpenTaskCount=openCount; }
@@ -901,7 +1200,7 @@ function openArchiveForm(project){
   if(openCount&&!isArchived(project)){
     const form=document.getElementById("modalForm");
     const note=document.createElement("p"); note.className="small muted";
-    note.textContent=`${openCount} task${openCount===1?" is":"s are"} still open — they'll be kept in the archive history, not deleted.`;
+    note.textContent=t(openCount===1?"openTasksArchiveOne":"openTasksArchiveMany",{n:openCount});
     form.insertBefore(note,form.querySelector(".actions"));
   }
 }
@@ -919,47 +1218,46 @@ function viewArchive(){
     : String(b.completedDate||"").localeCompare(String(a.completedDate||"")));
   const cards=list.map(p=>{
     const tasks=sortTasks(state.tasks.filter(t=>t.linkType==="project"&&t.projectId===p.id));
-    const doneStages=PROJECT_STAGES.filter(([k])=>p.stages[k].status==="Done").map(([,l])=>l);
+    const doneStages=PROJECT_STAGES.filter(([k])=>p.stages[k].status==="Done").map(([k])=>stageLabel(k));
     return `<section class="card jump-target" id="project-${p.id}"><div class="row"><h2 class="grow">${esc(p.title)}</h2>
-      <span class="chip a4">Completed ${p.completedDate?fmtDate(p.completedDate):"—"}</span>
-      <button class="small" data-action="edit-archive" data-id="${p.id}">Edit archive details</button>
-      <button class="small" data-action="unarchive-project" data-id="${p.id}">Unarchive</button>
-      <button class="small danger" data-action="delete-project" data-id="${p.id}">Delete</button></div>
+      <span class="chip a4">${p.completedDate?t("completedOn",{date:fmtDate(p.completedDate)}):"—"}</span>
+      <button class="small" data-action="edit-archive" data-id="${p.id}">${t("editArchive")}</button>
+      <button class="small" data-action="unarchive-project" data-id="${p.id}">${t("unarchive")}</button>
+      <button class="small danger" data-action="delete-project" data-id="${p.id}">${t("delete")}</button></div>
       ${p.completionNote?`<p>🏁 ${esc(p.completionNote)}</p>`:""}
-      <p class="small muted">${[p.funding&&"Funding: "+p.funding,p.journal&&"Journal: "+p.journal,
-        p.collaborators&&"With: "+p.collaborators].filter(Boolean).map(esc).join(" · ")}
+      <p class="small muted">${[p.funding&&t("funding",{v:p.funding}),p.journal&&t("journalLabel",{v:p.journal}),
+        p.collaborators&&t("withLabel",{v:p.collaborators})].filter(Boolean).map(esc).join(" · ")}
         ${(p.tags||"").split(",").filter(x=>x.trim()).map(x=>`<span class="chip a5">${esc(x.trim())}</span>`).join(" ")}</p>
-      <p class="small">${doneStages.length?`✓ Done stages: ${esc(doneStages.join(", "))}`:"No stages marked Done."}
-      · ${tasks.filter(t=>t.status==="Done").length}/${tasks.length} tasks done
-      ${p.archivedOpenTaskCount?` · <span class="chip a2">${p.archivedOpenTaskCount} open at archive time</span>`:""}</p>
-      <details><summary>Full history — stages & tasks</summary>
+      <p class="small">${doneStages.length?esc(t("doneStages",{list:doneStages.join(", ")})):t("noDoneStages")}
+      · ${t("tasksDoneLine",{done:tasks.filter(x=>x.status==="Done").length,total:tasks.length})}
+      ${p.archivedOpenTaskCount?` · <span class="chip a2">${t("openAtArchive",{n:p.archivedOpenTaskCount})}</span>`:""}</p>
+      <details><summary>${t("fullHistory")}</summary>
       ${p.about?`<p>${esc(p.about)}</p>`:""}
-      ${PROJECT_STAGES.map(([k,label])=>{const st=p.stages[k];
+      ${PROJECT_STAGES.map(([k])=>{const st=p.stages[k];
         const stTasks=tasks.filter(t=>t.stage===k);
         return `<div class="stage ${st.status==="Not relevant"?"nr":""}">
-        <div class="row"><strong class="grow">${label}</strong>
-        <span class="chip ${st.status==="Done"?"a4":""}">${esc(st.status)}</span>
-        ${st.target?`<span class="small muted">target ${fmtDate(st.target)}</span>`:""}</div>
+        <div class="row"><strong class="grow">${stageLabel(k)}</strong>
+        <span class="chip ${st.status==="Done"?"a4":""}">${esc(stLabel(st.status))}</span>
+        ${st.target?`<span class="small muted">${t("targetDate",{date:fmtDate(st.target)})}</span>`:""}</div>
         ${st.notes?`<p class="small">${esc(st.notes)}</p>`:""}
-        ${stTasks.length?stTasks.map(t=>`<div class="task ${t.status==="Done"?"done":""}"><div class="body">
-          <span class="title">${esc(t.title)}</span>
-          <div class="small muted">${esc(t.status)}${t.deadline?" · due "+fmtDate(t.deadline):""}
-          ${t.completedAt?" · completed "+fmtDate(t.completedAt):""}</div>
-          ${t.notes?`<div class="small">${esc(t.notes)}</div>`:""}</div></div>`).join(""):""}
+        ${stTasks.length?stTasks.map(tk=>`<div class="task ${tk.status==="Done"?"done":""}"><div class="body">
+          <span class="title">${esc(tk.title)}</span>
+          <div class="small muted">${esc(stLabel(tk.status))}${tk.deadline?" · "+t("dueOn",{date:fmtDate(tk.deadline)}):""}
+          ${tk.completedAt?" · "+t("completedAt",{date:fmtDate(tk.completedAt)}):""}</div>
+          ${tk.notes?`<div class="small">${esc(tk.notes)}</div>`:""}</div></div>`).join(""):""}
         </div>`;}).join("")}
       </details></section>`;
   }).join("");
-  return `<h1>Archive</h1>
+  return `<h1>${t("nav_archive")}</h1>
   <section class="card"><div class="row">
-    <input id="archiveSearch" class="grow" placeholder="Search archived projects, outcomes, or task names…"
-      value="${esc(archiveSearch)}" aria-label="Search archive">
-    <select id="archiveSort" style="width:auto" aria-label="Sort archive">
-      <option value="newest" ${archiveSort==="newest"?"selected":""}>Newest completed first</option>
-      <option value="oldest" ${archiveSort==="oldest"?"selected":""}>Oldest completed first</option>
+    <input id="archiveSearch" class="grow" placeholder="${t("searchArchivePh")}"
+      value="${esc(archiveSearch)}" aria-label="${t("searchArchive")}">
+    <select id="archiveSort" style="width:auto" aria-label="${t("sortArchive")}">
+      <option value="newest" ${archiveSort==="newest"?"selected":""}>${t("newestFirst")}</option>
+      <option value="oldest" ${archiveSort==="oldest"?"selected":""}>${t("oldestFirst")}</option>
     </select></div>
-    <p class="small muted">Completed projects live here with all their stages, notes, and tasks.
-    They no longer appear on the Dashboard, Projects, or Progress.</p></section>
-  ${cards||'<div class="card"><p class="empty">No archived projects yet. Use the Archive button on a project card when it is completed.</p></div>'}`;
+    <p class="small muted">${t("archiveNote")}</p></section>
+  ${cards||'<div class="card"><p class="empty">'+t("noArchived")+'</p></div>'}`;
 }
 
 /* ============================================================
@@ -969,47 +1267,54 @@ function viewSettings(){
   const s=state.settings;
   const cats=[...new Set(PALETTES.map(p=>p.category))];
   const paletteCard=p=>`<button class="palette ${s.paletteId===p.id&&!s.useImageColors?"selected":""}"
-      data-action="pick-palette" data-id="${p.id}" aria-label="Use palette ${esc(p.name)}">
+      data-action="pick-palette" data-id="${p.id}" aria-label="${esc(t("usePalette",{name:p.name}))}">
     <span class="strip">${p.colors.map(c=>`<i style="background:${c}"></i>`).join("")}</span>
     <span class="small">${esc(p.name)}</span></button>`;
-  return `<h1>Settings</h1>
-  <section class="card"><h2>Tool name</h2>
-    <p class="small muted">Make it yours — special characters and emoji are welcome, e.g. “🧠 My Lab Planner ✨”.</p>
-    <label for="toolName">Name shown in the header and browser tab</label>
-    <input id="toolName" type="text" maxlength="80" value="${esc(s.toolName||"")}"
-      placeholder="Research Project Manager" autocomplete="off">
+  return `<h1>${t("settings")}</h1>
+  <section class="card"><h2>${t("langSection")}</h2>
+    <p class="small muted">${t("langNote")}</p>
+    <label for="langSetting">${t("language")}</label>
+    <select id="langSetting" style="width:auto">
+      <option value="en" ${currentLang()==="en"?"selected":""}>English</option>
+      <option value="zh-TW" ${currentLang()==="zh-TW"?"selected":""}>繁體中文</option>
+      <option value="zh-CN" ${currentLang()==="zh-CN"?"selected":""}>简体中文</option>
+    </select>
   </section>
-  <section class="card"><h2>Backdrop image</h2>
-    <p class="small muted">Upload your own image to sit behind the dashboard. It's compressed and stored
-    only in this browser; a frosted veil keeps text readable. We can also match the color palette to it.</p>
+  <section class="card"><h2>${t("toolName")}</h2>
+    <p class="small muted">${t("toolNameNote")}</p>
+    <label for="toolName">${t("toolNameLabel")}</label>
+    <input id="toolName" type="text" maxlength="80" value="${esc(s.toolName||"")}"
+      placeholder="${esc(t("defaultName"))}" autocomplete="off">
+  </section>
+  <section class="card"><h2>${t("backdropImage")}</h2>
+    <p class="small muted">${t("backdropNote")}</p>
     <div class="row">
-      <button data-action="upload-backdrop">${s.backdrop?"Replace image":"Upload image"}</button>
-      ${s.backdrop?'<button class="danger" data-action="remove-backdrop">Remove image</button>':""}
+      <button data-action="upload-backdrop">${s.backdrop?t("replaceImage"):t("uploadImage")}</button>
+      ${s.backdrop?'<button class="danger" data-action="remove-backdrop">'+t("removeImage")+'</button>':""}
       <label style="margin:0"><input type="checkbox" id="useImageColors" ${s.useImageColors?"checked":""}
-        ${s.customPalette?"":"disabled"} style="width:auto"> Use colors matched to my image</label>
+        ${s.customPalette?"":"disabled"} style="width:auto"> ${t("useImageColors")}</label>
     </div>
-    ${s.customPalette?`<p class="small">Image-matched palette:</p>
+    ${s.customPalette?`<p class="small">${t("imagePalette")}</p>
       <div class="swatches">${s.customPalette.colors.map(c=>
         `<span class="swatch" title="${c}" style="background:${c};display:inline-block"></span>`).join("")}</div>`:""}
   </section>
-  <section class="card"><h2>Color palettes</h2>
-    <p class="small muted">22 original preset palettes created for this project.
-    Background, surface, accents, and text colors are derived automatically with readable contrast.</p>
-    ${cats.map(cat=>`<h3>${esc(cat)}</h3><div class="grid cols3">
+  <section class="card"><h2>${t("colorPalettes")}</h2>
+    <p class="small muted">${t("palettesNote")}</p>
+    ${cats.map(cat=>`<h3>${esc(t("cat_"+cat))}</h3><div class="grid cols3">
       ${PALETTES.filter(p=>p.category===cat).map(paletteCard).join("")}</div>`).join("")}
   </section>
-  <section class="card"><h2>Appearance</h2>
-    <label><input type="checkbox" id="darkSetting" ${s.dark?"checked":""} style="width:auto"> Dark mode</label>
+  <section class="card"><h2>${t("appearance")}</h2>
+    <label><input type="checkbox" id="darkSetting" ${s.dark?"checked":""} style="width:auto"> ${t("darkMode")}</label>
   </section>
-  <section class="card"><h2>Your data</h2>
-    <p class="small muted">Stored only in this browser (localStorage).
-    ${state.meta.lastExport?`Last backup export: ${fmtDate(state.meta.lastExport.slice(0,10))}.`:"No backup exported yet."}</p>
+  <section class="card"><h2>${t("yourData")}</h2>
+    <p class="small muted">${t("storedOnly")}
+    ${state.meta.lastExport?t("lastExport",{date:fmtDate(state.meta.lastExport.slice(0,10))}):t("noExport")}</p>
     <div class="row">
-      <button class="primary" data-action="export">Export JSON backup</button>
-      <button data-action="import">Import JSON backup</button>
-      <button data-action="load-demo">Load demo data</button>
-      ${state.meta.demoLoaded?'<button data-action="clear-demo">Clear demo data</button>':""}
-      <button class="danger" data-action="clear-all">Clear all data</button>
+      <button class="primary" data-action="export">${t("exportBackup")}</button>
+      <button data-action="import">${t("importBackup")}</button>
+      <button data-action="load-demo">${t("loadDemo")}</button>
+      ${state.meta.demoLoaded?'<button data-action="clear-demo">'+t("clearDemo")+'</button>':""}
+      <button class="danger" data-action="clear-all">${t("clearAll")}</button>
     </div></section>`;
 }
 function handleBackdropFile(file){
@@ -1027,12 +1332,12 @@ function handleBackdropFile(file){
       if(dataUrl.length<1_600_000) break;
       scale*=0.7;
     }
-    if(dataUrl.length>=2_400_000){alert("That image is too large to store locally even after compression. Try a smaller one.");return;}
+    if(dataUrl.length>=2_400_000){alert(t("imageTooLarge"));return;}
     state.settings.backdrop=dataUrl;
     if(palette){ state.settings.customPalette=palette; state.settings.useImageColors=true; }
     save(); applyTheme(); render();
   };
-  img.onerror=()=>alert("Could not read that image file.");
+  img.onerror=()=>alert(t("imageUnreadable"));
   img.src=url;
 }
 
@@ -1139,12 +1444,12 @@ function importBackup(file){
   reader.onload=()=>{
     let parsed;
     try{ parsed=JSON.parse(reader.result); }
-    catch(e){ alert("That file isn't valid JSON — import cancelled."); return; }
+    catch(e){ alert(t("invalidJson")); return; }
     if(!parsed||typeof parsed!=="object"||!("projects" in parsed||"tasks" in parsed)){
-      alert("That doesn't look like a Research Project Manager backup — import cancelled."); return; }
-    if(!confirm("Importing will REPLACE all current data in this browser. Continue?")) return;
+      alert(t("notBackup")); return; }
+    if(!confirm(t("importReplace"))) return;
     state=migrate(parsed); save(); applyTheme(); render();
-    alert("Backup imported.");
+    alert(t("imported"));
   };
   reader.readAsText(file);
 }
@@ -1152,16 +1457,17 @@ function importBackup(file){
 /* ============================================================
    15. Routing, event delegation, init
    ============================================================ */
-const VIEWS=[["dashboard","Dashboard",viewDashboard],["projects","Projects",viewProjects],
-  ["grants","Grants",viewGrants],["other","Other Tasks",viewOther],
-  ["journal","Journal",viewJournal],["literature","Literature",viewLiterature],
-  ["progress","Progress",viewProgress],["archive","Archive",viewArchive],["settings","Settings",viewSettings]];
+const VIEWS=[["dashboard",viewDashboard],["projects",viewProjects],
+  ["grants",viewGrants],["other",viewOther],
+  ["journal",viewJournal],["literature",viewLiterature],
+  ["progress",viewProgress],["archive",viewArchive],["settings",viewSettings]];
 let currentView="dashboard";
 function render(){
-  document.getElementById("nav").innerHTML=VIEWS.map(([id,label])=>
+  document.getElementById("nav").innerHTML=VIEWS.map(([id])=>
     `<button data-view="${id}" class="${id===currentView?"active":""}"
-      aria-current="${id===currentView?"page":"false"}">${label}</button>`).join("");
-  document.getElementById("app").innerHTML=(VIEWS.find(v=>v[0]===currentView)||VIEWS[0])[2]();
+      aria-current="${id===currentView?"page":"false"}">${t("nav_"+id)}</button>`).join("");
+  document.getElementById("app").innerHTML=(VIEWS.find(v=>v[0]===currentView)||VIEWS[0])[1]();
+  applyTheme();
   bindView();
 }
 function bindView(){
@@ -1196,10 +1502,10 @@ function bindView(){
   const lf=document.getElementById("lookupForm");
   if(lf)lf.onsubmit=async e=>{e.preventDefault();
     const q=String(new FormData(lf).get("q")||"");
-    const msg=document.getElementById("lookupMsg");msg.textContent="Looking up…";
+    const msg=document.getElementById("lookupMsg");msg.textContent=t("lookingUp");
     const found=await lookupPaper(q);
-    if(found){msg.textContent="Found — check the details and save.";openPaperForm(null,found);}
-    else msg.textContent="Couldn't find it (or you're offline). You can add it manually with “+ Add paper”.";};
+    if(found){msg.textContent=t("foundPaper");openPaperForm(null,found);}
+    else msg.textContent=t("notFoundPaper");};
   document.querySelectorAll(".cond-add").forEach(f=>f.onsubmit=e=>{e.preventDefault();
     const g=byId(state.grants,f.dataset.grant);
     g.conditions.push({text:String(new FormData(f).get("text")).trim(),done:false});
@@ -1213,6 +1519,8 @@ function bindView(){
   if(uic)uic.onchange=()=>{state.settings.useImageColors=uic.checked;save();applyTheme();render();};
   const ds=document.getElementById("darkSetting");
   if(ds)ds.onchange=()=>{state.settings.dark=ds.checked;save();applyTheme();render();};
+  const lg=document.getElementById("langSetting");
+  if(lg)lg.onchange=()=>{state.settings.lang=lg.value;save();applyTheme();render();};
   const tn=document.getElementById("toolName");
   if(tn){let timer;tn.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>{
     state.settings.toolName=tn.value;save();applyTheme();},300);});}
@@ -1222,6 +1530,8 @@ document.getElementById("nav").addEventListener("click",e=>{
   currentView=b.dataset.view; render();
   document.getElementById("app").focus({preventScroll:true}); window.scrollTo(0,0);
 });
+document.getElementById("langSelect").onchange=e=>{
+  state.settings.lang=e.target.value; save(); applyTheme(); render(); };
 document.getElementById("darkToggle").onclick=()=>{
   state.settings.dark=!state.settings.dark; save(); applyTheme(); render(); };
 document.getElementById("importFile").addEventListener("change",e=>{
@@ -1249,7 +1559,7 @@ document.getElementById("app").addEventListener("click",e=>{
     case "toggle-task": completeTask(task(),b.checked); break;
     case "pin-task": {const t=task();t.pinned=!t.pinned;save();render();break;}
     case "edit-task": openTaskForm(task()); break;
-    case "delete-task": confirmDo("Delete this task?",()=>{
+    case "delete-task": confirmDo(t("confirmDeleteTask"),()=>{
       state.tasks=state.tasks.filter(t=>t.id!==id);save();render();}); break;
     case "add-task": openTaskForm(null,{linkType:b.dataset.linktype||"other",
       projectId:b.dataset.project||"",grantId:b.dataset.grant||"",
@@ -1257,7 +1567,7 @@ document.getElementById("app").addEventListener("click",e=>{
     case "add-task-day": openTaskForm(null,{deadline:b.dataset.date}); break;
     case "add-project": openProjectForm(null); break;
     case "edit-project": openProjectForm(byId(state.projects,id)); break;
-    case "delete-project": confirmDo("Delete this project and its tasks?",()=>{
+    case "delete-project": confirmDo(t("confirmDeleteProject"),()=>{
       state.projects=state.projects.filter(p=>p.id!==id);
       state.tasks=state.tasks.filter(t=>t.projectId!==id);save();render();}); break;
     case "archive-project": openArchiveForm(byId(state.projects,id)); break;
@@ -1268,29 +1578,29 @@ document.getElementById("app").addEventListener("click",e=>{
     case "edit-stage": openStageForm(byId(state.projects,b.dataset.project),b.dataset.stage); break;
     case "add-grant": openGrantForm(null); break;
     case "edit-grant": openGrantForm(byId(state.grants,id)); break;
-    case "delete-grant": confirmDo("Delete this grant and its tasks?",()=>{
+    case "delete-grant": confirmDo(t("confirmDeleteGrant"),()=>{
       state.grants=state.grants.filter(g=>g.id!==id);
       state.tasks=state.tasks.filter(t=>t.grantId!==id);save();render();}); break;
     case "edit-grant-stage": {const g=byId(state.grants,b.dataset.grant),st=g.stages[b.dataset.stage];
       openForm(`${g.title} · ${stageLabel(b.dataset.stage)}`,[
-        {name:"target",label:"Target date",type:"date",value:st.target},
-        {name:"notes",label:"Notes",type:"textarea",value:st.notes}],
+        {name:"target",label:t("targetDateLabel"),type:"date",value:st.target},
+        {name:"notes",label:t("notes"),type:"textarea",value:st.notes}],
         out=>{Object.assign(st,out);save();render();}); break;}
     case "toggle-condition": {const g=byId(state.grants,b.dataset.grant);
       g.conditions[+b.dataset.index].done=b.checked;save();break;}
     case "delete-condition": {const g=byId(state.grants,b.dataset.grant);
       g.conditions.splice(+b.dataset.index,1);save();render();break;}
     case "open-journal": journalDate=b.dataset.date; render(); break;
-    case "delete-journal": confirmDo(`Delete the journal entry for ${fmtDate(b.dataset.date)}?`,()=>{
+    case "delete-journal": confirmDo(t("confirmDeleteJournal",{date:fmtDate(b.dataset.date)}),()=>{
       delete state.journal[b.dataset.date];save();render();}); break;
     case "add-paper": openPaperForm(null); break;
     case "edit-paper": openPaperForm(byId(state.literature,id)); break;
-    case "delete-paper": confirmDo("Delete this paper?",()=>{
+    case "delete-paper": confirmDo(t("confirmDeletePaper"),()=>{
       state.literature=state.literature.filter(p=>p.id!==id);save();render();}); break;
     case "mark-read": {const p=byId(state.literature,id);
-      openForm("Mark as read",[
-        {name:"finishedDate",label:"Finished reading",type:"date",value:todayStr()},
-        {name:"note",label:"Note",type:"textarea",value:p.note||""}],
+      openForm(t("markAsRead"),[
+        {name:"finishedDate",label:t("finishedReading"),type:"date",value:todayStr()},
+        {name:"note",label:t("note"),type:"textarea",value:p.note||""}],
         out=>{p.status="read";p.finishedDate=out.finishedDate||todayStr();p.note=out.note;
           save();render();}); break;}
     case "draw-suggestions": {const want=state.literature.filter(p=>p.status==="want");
@@ -1300,14 +1610,14 @@ document.getElementById("app").addEventListener("click",e=>{
     case "pick-palette": state.settings.paletteId=id;state.settings.useImageColors=false;
       save();applyTheme();render();break;
     case "upload-backdrop": document.getElementById("backdropFile").click(); break;
-    case "remove-backdrop": confirmDo("Remove the backdrop image?",()=>{
+    case "remove-backdrop": confirmDo(t("confirmRemoveBackdrop"),()=>{
       state.settings.backdrop="";state.settings.useImageColors=false;save();applyTheme();render();});break;
     case "export": exportBackup(); break;
     case "import": document.getElementById("importFile").click(); break;
-    case "load-demo": if(state.meta.demoLoaded)alert("Demo data is already loaded.");
+    case "load-demo": if(state.meta.demoLoaded)alert(t("demoAlready"));
       else loadDemo(); break;
-    case "clear-demo": confirmDo("Remove all demo data? Your own entries stay.",clearDemo); break;
-    case "clear-all": confirmDo("Delete ALL data in this browser? Export a backup first if unsure.",()=>{
+    case "clear-demo": confirmDo(t("confirmClearDemo"),clearDemo); break;
+    case "clear-all": confirmDo(t("confirmClearAll"),()=>{
       const settings=state.settings; state=blankState(); state.settings=settings;
       save();applyTheme();render();}); break;
   }
