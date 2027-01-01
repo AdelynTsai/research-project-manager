@@ -1,4 +1,6 @@
-# 研途漫遊 Research Project Manager
+# 研途求索 Research Project Navigator
+
+名字靈感來源於屈原的《離騷》——「路漫漫其修遠兮，吾將上下而求索」。希望這個工具能在漫長的科研路途中，透過專案管理引領你不斷前行探索。
 
 [English](README.md) · **繁體中文** · [简体中文](README.zh-CN.md)
 
@@ -9,11 +11,11 @@
 如果這個工具對你的研究生活有幫助，歡迎點下右上角的 Star，讓更多研究者
 能找到它，也會是很大的鼓勵。
 
-![使用虛構示範資料的總覽畫面](assets/dashboard.png?v=5)
+![使用虛構示範資料的總覽畫面](assets/dashboard.png?v=6)
 
 ## 試用
 
-- **線上版：** [adelyntsai.github.io/research-project-manager](https://adelyntsai.github.io/research-project-manager/)
+- **線上版：** [adelyntsai.github.io/research-project-navigator](https://adelyntsai.github.io/research-project-navigator/)
 - **本機版：** 下載 `index.html` 後點兩下開啟即可。任何現代瀏覽器都能離線
   使用，同一個檔案兩種方式都適用。
 
@@ -24,11 +26,11 @@
 
 以下所有螢幕截圖都使用內建的虛構示範資料。
 
-![所有分頁的動畫導覽：總覽、專案、經費申請、其他任務、日誌、文獻、進度、封存與設定](assets/demo-tour.gif?v=5)
+![所有分頁的動畫導覽：總覽、專案、經費申請、其他任務、日誌、文獻、進度、封存與設定](assets/demo-tour.gif?v=6)
 
 | 專案與階段矩陣 | 打造你的風格：配色與背景 |
 |---|---|
-| ![顯示八個階段矩陣的專案畫面](assets/projects.png?v=5) | ![設定頁的預設配色](assets/settings-palettes.png?v=5) |
+| ![顯示八個階段矩陣的專案畫面](assets/projects.png?v=6) | ![設定頁的預設配色](assets/settings-palettes.png?v=6) |
 
 ## 功能
 
@@ -100,6 +102,10 @@ Europe PMC（`www.ebi.ac.uk`）— 而且只有在你點下**查詢**時才會�
 把檔案 push 上去，然後在儲存庫的 **Settings → Pages** 從 `main` 分支
 （根目錄）發布即可。每位訪客的資料都留在自己的瀏覽器 — 託管頁面的人
 無法取得任何人的資料。
+
+## 回饋
+
+非常歡迎任何回饋！如果你有建議、遇到 bug，或想分享你的使用方式，歡迎[開一個 issue](https://github.com/AdelynTsai/research-project-navigator/issues) 😊
 
 ## 授權
 

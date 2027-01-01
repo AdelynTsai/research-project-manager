@@ -1,4 +1,4 @@
-# Research Project Manager
+# Research Project Navigator
 
 **English** · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md)
 
@@ -8,11 +8,11 @@ No account, no server, no tracking. Your data never leaves your browser.
 
 If this tool helps your research life, welcome to click the Star button at the top right of this repository — it helps other researchers find it, and it means a lot.
 
-![Dashboard with fictional demo data](assets-en/dashboard.png?v=1)
+![Dashboard with fictional demo data](assets-en/dashboard.png?v=2)
 
 ## Try it
 
-- **Online:** [adelyntsai.github.io/research-project-manager](https://adelyntsai.github.io/research-project-manager/)
+- **Online:** [adelyntsai.github.io/research-project-navigator](https://adelyntsai.github.io/research-project-navigator/)
 - **Locally:** download `index.html` and double-click it. That's it — it works
   offline in any modern browser. The same file works either way.
 
@@ -24,11 +24,11 @@ ready to start your own.
 
 All screenshots below use the built-in fictional demo data.
 
-![Animated tour of all tabs: Dashboard, Projects, Grants, Other Tasks, Journal, Literature, Progress, Archive, and Settings](assets-en/demo-tour.gif?v=1)
+![Animated tour of all tabs: Dashboard, Projects, Grants, Other Tasks, Journal, Literature, Progress, Archive, and Settings](assets-en/demo-tour.gif?v=2)
 
 | Projects & stage matrix | Make it yours: palettes & backdrop |
 |---|---|
-| ![Projects view with the eight-stage matrix](assets-en/projects.png?v=1) | ![Settings with preset color palettes](assets-en/settings-palettes.png?v=1) |
+| ![Projects view with the eight-stage matrix](assets-en/projects.png?v=2) | ![Settings with preset color palettes](assets-en/settings-palettes.png?v=2) |
 
 ## Features
 
@@ -115,6 +115,10 @@ This repo is a single `index.html`, so GitHub Pages needs no build step:
 push the file, then in the repo go to **Settings → Pages** and publish from
 the `main` branch (root folder). Each visitor's data stays in their own
 browser — hosting the page does not give the host access to anyone's data.
+
+## Feedback
+
+Feedback is very welcome! If you have suggestions, run into a bug, or just want to share how you use the tool, please [open an issue](https://github.com/AdelynTsai/research-project-navigator/issues) 😊
 
 ## License
 
